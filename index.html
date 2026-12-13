@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Terrain Forge</title>
+  <meta name="description" content="Procedural pixel terrain and seamless 47-tile blob autotile generator for Godot 4 and Tiled.">
+  <!-- PTF:CSS -->
+  <link rel="stylesheet" href="css/app.css">
+  <!-- /PTF:CSS -->
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <canvas id="swatch" width="16" height="16" aria-hidden="true"></canvas>
+        <div>
+          <h1>Pixel Terrain Forge</h1>
+          <p>Procedural 47-tile blob autotiles for Godot 4 &amp; Tiled</p>
+        </div>
+      </div>
+      <div id="edition-badge" class="badge">Demo</div>
+    </header>
+
+    <div id="demo-banner" class="banner">
+      Demo build. PNG export carries a subtle watermark.
+      Clean PNG, JSON, Godot 4, and Tiled export ship in the
+      <a data-itch href="#">Full Offline Edition</a> (<!-- price -->).
+    </div>
+
+    <section class="panel controls" aria-label="Generator controls">
+      <div class="row">
+        <label class="field">
+          <span>Biome</span>
+          <select id="biome"></select>
+        </label>
+        <label class="field">
+          <span>Seed</span>
+          <input id="seed" type="number" min="0" max="4294967295" step="1" value="12047">
+        </label>
+        <button type="button" id="randomize">Randomize</button>
+        <div class="field">
+          <span>Tile size</span>
+          <div class="seg" role="group" aria-label="Tile size">
+            <button type="button" id="size-16" class="active" aria-pressed="true">16×16</button>
+            <button type="button" id="size-32" aria-pressed="false">32×32</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>Detail / Roughness <b id="detail-val">48</b></span>
+          <input id="detail" type="range" min="0" max="100" value="48">
+        </label>
+        <label class="field">
+          <span>Border thickness <b id="border-val">4</b></span>
+          <input id="border" type="range" min="2" max="4" value="4">
+        </label>
+        <button type="button" id="reset-palette">Reset palette</button>
+        <button type="button" id="reset-map">Reset sample island</button>
+      </div>
+      <div id="palette" class="palette"></div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" data-tab="map" role="tab" aria-selected="true">Interactive Test Map</button>
+      <button type="button" data-tab="atlas" role="tab" aria-selected="false">47-Tile Atlas</button>
+      <button type="button" data-tab="seam" role="tab" aria-selected="false">Seam Checker</button>
+    </div>
+
+    <div class="stage-wrap">
+      <section id="view-map" class="view active">
+        <div class="row" style="margin-bottom:8px">
+          <div class="seg" role="group" aria-label="Paint tool">
+            <button type="button" id="tool-paint" class="active" aria-pressed="true">Paint</button>
+            <button type="button" id="tool-erase" aria-pressed="false">Erase</button>
+          </div>
+          <button type="button" id="clear-map">Clear</button>
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+            <input id="map-grid" type="checkbox">
+            <span>Grid</span>
+          </label>
+        </div>
+        <div class="frame">
+          <canvas id="map-canvas" class="pixel"></canvas>
+          <div id="map-grid-overlay" class="grid-overlay" hidden></div>
+        </div>
+        <p class="hint">Left click or drag to paint. Right click or Shift to erase. Empty cells are the ground material, so edges stay continuous.</p>
+      </section>
+
+      <section id="view-atlas" class="view">
+        <div class="row" style="margin-bottom:8px">
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+            <input id="atlas-grid" type="checkbox" checked>
+            <span>Grid</span>
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+            <input id="atlas-labels" type="checkbox" checked>
+            <span>Bitmask labels</span>
+          </label>
+        </div>
+        <div class="frame">
+          <canvas id="atlas-canvas" class="pixel"></canvas>
+          <div id="atlas-grid-overlay" class="grid-overlay"></div>
+        </div>
+        <div id="atlas-labels-grid" class="labels"></div>
+      </section>
+
+      <section id="view-seam" class="view">
+        <div class="seam-layout">
+          <div class="frame">
+            <canvas id="seam-canvas" class="pixel"></canvas>
+          </div>
+          <div class="score-card">
+            <span class="swatch-label">Seam quality</span>
+            <strong id="seam-score">—</strong>
+            <p id="seam-detail"></p>
+            <p>The preview repeats the fully surrounded interior tile 3×3. Wrap boundaries are compared with ordinary neighboring pixels. Flagged discontinuities are marked red.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top:10px" aria-label="Exports">
+      <div class="exports">
+        <button type="button" class="primary" id="export-png">Export PNG</button>
+        <button type="button" id="export-clean">Clean PNG</button>
+        <button type="button" id="export-json">JSON mapping</button>
+        <button type="button" id="export-tres">Godot 4 .tres</button>
+        <button type="button" id="export-tsx">Tiled .tsx</button>
+        <span class="note" id="status">Ready</span>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <span id="footer-note"></span>
+    </footer>
+  </div>
+
+  <div id="upgrade" class="modal" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
+    <div class="card">
+      <h2 id="upgrade-title">Full Offline Edition</h2>
+      <p id="upgrade-lead">Clean exports are part of the paid offline build.</p>
+      <p class="price" id="upgrade-price"></p>
+      <ul>
+        <li>Watermark-free PNG atlas</li>
+        <li>JSON neighbor-bitmask mapping</li>
+        <li>Godot 4 TileSet <code>.tres</code></li>
+        <li>Tiled Wang Set <code>.tsx</code></li>
+      </ul>
+      <div class="actions">
+        <a class="primary" data-itch id="upgrade-link" href="#">Get it on itch.io</a>
+        <button type="button" id="upgrade-close">Keep using the demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PTF:JS -->
+  <script src="js/config.js"></script>
+  <script src="js/prng.js"></script>
+  <script src="js/bitmask.js"></script>
+  <script src="js/biomes.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/seam.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/main.js"></script>
+  <!-- /PTF:JS -->
+</body>
+</html>

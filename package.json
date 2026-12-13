@@ -1,0 +1,12 @@
+{
+  "name": "pixel-terrain-forge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Procedural pixel terrain and seamless 47-tile blob autotile generator for Godot 4 and Tiled.",
+  "type": "module",
+  "scripts": {
+    "test": "node test/test.js",
+    "build": "node build.js",
+    "dump": "node scripts/dump-previews.js"
+  }
+}
