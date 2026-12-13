@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Terrain Forge — Full Edition</title>
+  <meta name="description" content="Procedural pixel terrain and seamless 47-tile blob autotile generator for Godot 4 and Tiled.">
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #101218;
+  --bg-deep: #0b0d12;
+  --panel: #1a1e27;
+  --panel-2: #232833;
+  --line: #353b4a;
+  --text: #f4f0e6;
+  --muted: #9aa1b2;
+  --accent: #e3a43a;
+  --accent-ink: #2a1c08;
+  --good: #8fce5a;
+  --danger: #ff4060;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(227, 164, 58, 0.08), transparent 50%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+button, select, input {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 2px solid var(--line);
+  border-radius: 0;
+}
+
+button {
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+button:hover, select:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: #f0c36a;
+  font-weight: 700;
+}
+
+button.active {
+  background: #2c2418;
+  border-color: var(--accent);
+  color: #ffd89a;
+}
+
+button:disabled { opacity: 0.45; cursor: default; }
+
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 18px 40px;
+}
+
+header.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.brand { display: flex; gap: 12px; align-items: center; }
+.brand h1 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+
+#swatch {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: var(--bg-deep);
+  border: 2px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  padding: 6px 8px;
+}
+.badge.full { border-color: var(--good); color: var(--good); }
+
+.panel {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.controls { display: grid; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field span, .swatch-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.field input[type="number"] { width: 110px; padding: 6px 8px; }
+.field select { padding: 6px 8px; max-width: 280px; }
+.seg { display: flex; }
+.seg button { margin: 0; }
+.seg button + button { margin-left: -2px; }
+
+input[type="range"] { width: 160px; accent-color: var(--accent); padding: 0; border: 0; background: transparent; }
+
+.palette { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.swatch input[type="color"] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid #000;
+  background: none;
+  cursor: pointer;
+}
+
+.tabs { display: flex; gap: 0; margin: 0 0 -2px; }
+.tabs button {
+  background: var(--panel);
+  border-bottom-color: var(--line);
+}
+.tabs button.active {
+  background: var(--bg-deep);
+  border-color: var(--accent);
+  border-bottom-color: var(--bg-deep);
+  color: #ffd89a;
+}
+
+.stage-wrap {
+  background: var(--bg-deep);
+  border: 2px solid var(--line);
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+.view { display: none; }
+.view.active { display: block; }
+
+.frame { position: relative; display: inline-block; line-height: 0; }
+canvas.pixel {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+  background: #08090c;
+  touch-action: none;
+}
+#map-canvas { cursor: crosshair; }
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 244, 220, 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 244, 220, 0.28) 1px, transparent 1px);
+}
+
+.hint { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.labels {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.seam-layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.score-card {
+  min-width: 220px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  padding: 12px;
+}
+.score-card strong {
+  display: block;
+  font-family: var(--mono);
+  font-size: 28px;
+  letter-spacing: 0.04em;
+}
+.score-card strong.good { color: var(--good); }
+.score-card strong.warn { color: var(--accent); }
+.score-card strong.bad { color: var(--danger); }
+.score-card p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+
+.exports { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.exports .note { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+.banner {
+  border: 2px solid var(--accent);
+  background: #2a2116;
+  color: #ffe3b0;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.banner a { color: #ffd27a; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 7, 10, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 20;
+}
+.modal.open { display: flex; }
+.modal .card {
+  width: min(460px, 100%);
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.modal h2 { margin: 0 0 8px; font-family: var(--mono); font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; }
+.modal ul { margin: 8px 0 14px; padding-left: 18px; }
+.modal .price { font-family: var(--mono); font-size: 22px; color: var(--accent); margin: 0 0 12px; }
+.modal .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.modal a.primary {
+  display: inline-block;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+  font-family: var(--mono);
+  font-weight: 700;
+  padding: 8px 12px;
+  border: 2px solid #f0c36a;
+}
+
+footer.colophon {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+footer.colophon a { color: var(--accent); }
+
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <canvas id="swatch" width="16" height="16" aria-hidden="true"></canvas>
+        <div>
+          <h1>Pixel Terrain Forge</h1>
+          <p>Procedural 47-tile blob autotiles for Godot 4 &amp; Tiled</p>
+        </div>
+      </div>
+      <div id="edition-badge" class="badge">Demo</div>
+    </header>
+
+    <div id="demo-banner" class="banner">
+      Demo build. PNG export carries a subtle watermark.
+      Clean PNG, JSON, Godot 4, and Tiled export ship in the
+      <a data-itch href="#">Full Offline Edition</a> (<!-- price -->).
+    </div>
+
+    <section class="panel controls" aria-label="Generator controls">
+      <div class="row">
+        <label class="field">
+          <span>Biome</span>
+          <select id="biome"></select>
+        </label>
+        <label class="field">
+          <span>Seed</span>
+          <input id="seed" type="number" min="0" max="4294967295" step="1" value="12047">
+        </label>
+        <button type="button" id="randomize">Randomize</button>
+        <div class="field">
+          <span>Tile size</span>
+          <div class="seg" role="group" aria-label="Tile size">
+            <button type="button" id="size-16" class="active" aria-pressed="true">16×16</button>
+            <button type="button" id="size-32" aria-pressed="false">32×32</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>Detail / Roughness <b id="detail-val">48</b></span>
+          <input id="detail" type="range" min="0" max="100" value="48">
+        </label>
+        <label class="field">
+          <span>Border thickness <b id="border-val">4</b></span>
+          <input id="border" type="range" min="2" max="4" value="4">
+        </label>
+        <button type="button" id="reset-palette">Reset palette</button>
+        <button type="button" id="reset-map">Reset sample island</button>
+      </div>
+      <div id="palette" class="palette"></div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="active" data-tab="map" role="tab" aria-selected="true">Interactive Test Map</button>
+      <button type="button" data-tab="atlas" role="tab" aria-selected="false">47-Tile Atlas</button>
+      <button type="button" data-tab="seam" role="tab" aria-selected="false">Seam Checker</button>
+    </div>
+
+    <div class="stage-wrap">
+      <section id="view-map" class="view active">
+        <div class="row" style="margin-bottom:8px">
+          <div class="seg" role="group" aria-label="Paint tool">
+            <button type="button" id="tool-paint" class="active" aria-pressed="true">Paint</button>
+            <button type="button" id="tool-erase" aria-pressed="false">Erase</button>
+          </div>
+          <button type="button" id="clear-map">Clear</button>
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+            <input id="map-grid" type="checkbox">
+            <span>Grid</span>
+          </label>
+        </div>
+        <div class="frame">
+          <canvas id="map-canvas" class="pixel"></canvas>
+          <div id="map-grid-overlay" class="grid-overlay" hidden></div>
+        </div>
+        <p class="hint">Left click or drag to paint. Right click or Shift to erase. Empty cells are the ground material, so edges stay continuous.</p>
+      </section>
+
+      <section id="view-atlas" class="view">
+        <div class="row" style="margin-bottom:8px">
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+            <input id="atlas-grid" type="checkbox" checked>
+            <span>Grid</span>
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+            <input id="atlas-labels" type="checkbox" checked>
+            <span>Bitmask labels</span>
+          </label>
+        </div>
+        <div class="frame">
+          <canvas id="atlas-canvas" class="pixel"></canvas>
+          <div id="atlas-grid-overlay" class="grid-overlay"></div>
+        </div>
+        <div id="atlas-labels-grid" class="labels"></div>
+      </section>
+
+      <section id="view-seam" class="view">
+        <div class="seam-layout">
+          <div class="frame">
+            <canvas id="seam-canvas" class="pixel"></canvas>
+          </div>
+          <div class="score-card">
+            <span class="swatch-label">Seam quality</span>
+            <strong id="seam-score">—</strong>
+            <p id="seam-detail"></p>
+            <p>The preview repeats the fully surrounded interior tile 3×3. Wrap boundaries are compared with ordinary neighboring pixels. Flagged discontinuities are marked red.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top:10px" aria-label="Exports">
+      <div class="exports">
+        <button type="button" class="primary" id="export-png">Export PNG</button>
+        <button type="button" id="export-clean">Clean PNG</button>
+        <button type="button" id="export-json">JSON mapping</button>
+        <button type="button" id="export-tres">Godot 4 .tres</button>
+        <button type="button" id="export-tsx">Tiled .tsx</button>
+        <span class="note" id="status">Ready</span>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <span id="footer-note"></span>
+    </footer>
+  </div>
+
+  <div id="upgrade" class="modal" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
+    <div class="card">
+      <h2 id="upgrade-title">Full Offline Edition</h2>
+      <p id="upgrade-lead">Clean exports are part of the paid offline build.</p>
+      <p class="price" id="upgrade-price"></p>
+      <ul>
+        <li>Watermark-free PNG atlas</li>
+        <li>JSON neighbor-bitmask mapping</li>
+        <li>Godot 4 TileSet <code>.tres</code></li>
+        <li>Tiled Wang Set <code>.tsx</code></li>
+      </ul>
+      <div class="actions">
+        <a class="primary" data-itch id="upgrade-link" href="#">Get it on itch.io</a>
+        <button type="button" id="upgrade-close">Keep using the demo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+/* Pixel Terrain Forge — edition and export configuration.
+   The public demo keeps EDITION = "demo". build.js rewrites it to "full". */
+(function (PTF) {
+  "use strict";
+
+  PTF.EDITION = "full";
+  PTF.ITCH_URL = "https://itch.io";
+  PTF.ITCH_PRICE = "$7.99";
+
+  PTF.ATLAS_COLS = 8;
+  PTF.ATLAS_ROWS = 6;
+  PTF.PNG_NAME = "pixel_terrain_atlas.png";
+  PTF.JSON_NAME = "pixel_terrain_mapping.json";
+  PTF.TRES_NAME = "pixel_terrain_tileset.tres";
+  PTF.TSX_NAME = "pixel_terrain_tileset.tsx";
+
+  PTF.DEFAULT_SEED = 12047;
+  PTF.DEFAULT_BIOME = "lush";
+  PTF.DEFAULT_SIZE = 16;
+  PTF.DEFAULT_DETAIL = 48;
+
+  PTF.MAP_COLS = 20;
+  PTF.MAP_ROWS = 14;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* Deterministic hash and periodic value noise. Same seed + coordinates
+   always produce the same float. No Math.random on the generation path. */
+(function (PTF) {
+  "use strict";
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hash32(x, y, seed) {
+    let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177);
+    n = (n ^ (n >>> 16)) >>> 0;
+    return n >>> 0;
+  }
+
+  function hash01(x, y, seed) {
+    return hash32(x, y, seed) / 4294967296;
+  }
+
+  /* Value noise periodic in lattice space with integer period `period`. */
+  function valueNoise(x, y, period, seed) {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const tx = x - x0;
+    const ty = y - y0;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    const p = period | 0;
+
+    function h(ix, iy) {
+      let wx = ix % p;
+      let wy = iy % p;
+      if (wx < 0) wx += p;
+      if (wy < 0) wy += p;
+      return hash01(wx, wy, seed);
+    }
+
+    const a = h(x0, y0);
+    const b = h(x0 + 1, y0);
+    const c = h(x0, y0 + 1);
+    const d = h(x0 + 1, y0 + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+
+  /* Higher-frequency periodic noise. Avoids one blob the size of the whole tile. */
+  function fineNoise(px, py, size, seed) {
+    const a = valueNoise(px / 4, py / 4, size / 4, seed);
+    const b = valueNoise(px / 2, py / 2, size / 2, (seed + 101) >>> 0);
+    return a * 0.42 + b * 0.58;
+  }
+
+  /* Pixel-space fBm. Repeats exactly every `size` pixels (size divisible by 8). */
+  function fbm(px, py, size, seed) {
+    const octaves = [
+      [8, 0.56],
+      [4, 0.29],
+      [2, 0.15],
+    ];
+    let sum = 0;
+    let norm = 0;
+    for (let i = 0; i < octaves.length; i++) {
+      const cell = octaves[i][0];
+      const amp = octaves[i][1];
+      sum += amp * valueNoise(px / cell, py / cell, size / cell, (seed + i * 101) >>> 0);
+      norm += amp;
+    }
+    return sum / norm;
+  }
+
+  PTF.mulberry32 = mulberry32;
+  PTF.hash32 = hash32;
+  PTF.hash01 = hash01;
+  PTF.valueNoise = valueNoise;
+  PTF.fbm = fbm;
+  PTF.fineNoise = fineNoise;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* 47-tile blob autotile.
+   Bits, clockwise from the top edge: N, NE, E, SE, S, SW, W, NW.
+   A diagonal bit is kept only when both adjacent cardinals are set. */
+(function (PTF) {
+  "use strict";
+
+  const N = 1;
+  const NE = 2;
+  const E = 4;
+  const SE = 8;
+  const S = 16;
+  const SW = 32;
+  const W = 64;
+  const NW = 128;
+
+  const BITS = { N: N, NE: NE, E: E, SE: SE, S: S, SW: SW, W: W, NW: NW };
+
+  function gateMask(mask) {
+    let m = mask & (N | E | S | W);
+    if ((m & N) && (m & E) && (mask & NE)) m |= NE;
+    if ((m & E) && (m & S) && (mask & SE)) m |= SE;
+    if ((m & S) && (m & W) && (mask & SW)) m |= SW;
+    if ((m & W) && (m & N) && (mask & NW)) m |= NW;
+    return m;
+  }
+
+  function enumerateMasks() {
+    const masks = [];
+    for (let card = 0; card < 16; card++) {
+      const n = card & 1;
+      const e = card & 2;
+      const s = card & 4;
+      const w = card & 8;
+      let base = 0;
+      if (n) base |= N;
+      if (e) base |= E;
+      if (s) base |= S;
+      if (w) base |= W;
+      const corners = [];
+      if (n && e) corners.push(NE);
+      if (e && s) corners.push(SE);
+      if (s && w) corners.push(SW);
+      if (w && n) corners.push(NW);
+      const count = 1 << corners.length;
+      for (let i = 0; i < count; i++) {
+        let m = base;
+        for (let b = 0; b < corners.length; b++) {
+          if (i & (1 << b)) m |= corners[b];
+        }
+        masks.push(m);
+      }
+    }
+    return masks;
+  }
+
+  function cardCount(mask) {
+    return (mask & N ? 1 : 0) + (mask & E ? 1 : 0) + (mask & S ? 1 : 0) + (mask & W ? 1 : 0);
+  }
+
+  function cornerCount(mask) {
+    return (mask & NE ? 1 : 0) + (mask & SE ? 1 : 0) + (mask & SW ? 1 : 0) + (mask & NW ? 1 : 0);
+  }
+
+  function decode(mask) {
+    return {
+      top: !!(mask & N),
+      topRight: !!(mask & NE),
+      right: !!(mask & E),
+      bottomRight: !!(mask & SE),
+      bottom: !!(mask & S),
+      bottomLeft: !!(mask & SW),
+      left: !!(mask & W),
+      topLeft: !!(mask & NW),
+    };
+  }
+
+  const masks = enumerateMasks().sort(function (a, b) {
+    return cardCount(b) - cardCount(a) || cornerCount(b) - cornerCount(a) || a - b;
+  });
+
+  const TILES = masks.map(function (bitmask, index) {
+    return {
+      index: index,
+      col: index % PTF.ATLAS_COLS,
+      row: Math.floor(index / PTF.ATLAS_COLS),
+      bitmask: bitmask,
+      neighbors: decode(bitmask),
+    };
+  });
+
+  const BY_MASK = new Map(TILES.map(function (tile) {
+    return [tile.bitmask, tile];
+  }));
+
+  const FULL_MASK = gateMask(N | NE | E | SE | S | SW | W | NW);
+
+  /* Godot 4 Match Corners and Sides peering-bit property names. */
+  const GODOT_PEERS = [
+    ["right_side", "right"],
+    ["bottom_right_corner", "bottomRight"],
+    ["bottom_side", "bottom"],
+    ["bottom_left_corner", "bottomLeft"],
+    ["left_side", "left"],
+    ["top_left_corner", "topLeft"],
+    ["top_side", "top"],
+    ["top_right_corner", "topRight"],
+  ];
+
+  /* Tiled mixed wangset, clockwise from the top edge. */
+  const WANG_ORDER = [
+    "top",
+    "topRight",
+    "right",
+    "bottomRight",
+    "bottom",
+    "bottomLeft",
+    "left",
+    "topLeft",
+  ];
+
+  PTF.BITS = BITS;
+  PTF.gateMask = gateMask;
+  PTF.TILES = TILES;
+  PTF.BY_MASK = BY_MASK;
+  PTF.FULL_MASK = FULL_MASK;
+  PTF.decodeMask = decode;
+  PTF.GODOT_PEERS = GODOT_PEERS;
+  PTF.WANG_ORDER = WANG_ORDER;
+  PTF.cardCount = cardCount;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* Five hand-picked palettes. Roles are stable so the renderer and the
+   palette editor stay in sync. Hex colors only — the renderer never blends. */
+(function (PTF) {
+  "use strict";
+
+  const PALETTE_KEYS = [
+    ["outline", "Outline"],
+    ["shadow", "Shadow"],
+    ["mid", "Base"],
+    ["light", "Light"],
+    ["highlight", "Highlight"],
+    ["accent", "Accent"],
+    ["secondaryDark", "Ground Dark"],
+    ["secondaryMid", "Ground"],
+    ["secondaryLight", "Ground Light"],
+    ["speck", "Speck"],
+  ];
+
+  function clonePalette(palette) {
+    const copy = {};
+    for (let i = 0; i < PALETTE_KEYS.length; i++) {
+      const key = PALETTE_KEYS[i][0];
+      copy[key] = palette[key];
+    }
+    return copy;
+  }
+
+  const BIOMES = {
+    lush: {
+      id: "lush",
+      name: "Lush Grass & Dirt",
+      palette: {
+        outline: "#14210c",
+        shadow: "#243e16",
+        mid: "#3d6b26",
+        light: "#5c9436",
+        highlight: "#86bc48",
+        accent: "#d2e86a",
+        secondaryDark: "#3a2616",
+        secondaryMid: "#6b4630",
+        secondaryLight: "#8d5e3c",
+        speck: "#24160e",
+      },
+    },
+    desert: {
+      id: "desert",
+      name: "Desert Sand & Sandstone",
+      palette: {
+        outline: "#6e4c28",
+        shadow: "#a07840",
+        mid: "#d0a85e",
+        light: "#e6c584",
+        highlight: "#f6e2b4",
+        accent: "#fff6d8",
+        secondaryDark: "#6a442c",
+        secondaryMid: "#8d6240",
+        secondaryLight: "#b48458",
+        speck: "#4a3018",
+      },
+    },
+    water: {
+      id: "water",
+      name: "Deep Water & Shoreline",
+      palette: {
+        outline: "#06243c",
+        shadow: "#0a3c64",
+        mid: "#0f5e92",
+        light: "#1a86b4",
+        highlight: "#d4f2fa",
+        accent: "#f7fdff",
+        secondaryDark: "#3e4a38",
+        secondaryMid: "#6d7050",
+        secondaryLight: "#a89b70",
+        speck: "#d9d0ac",
+      },
+    },
+    dungeon: {
+      id: "dungeon",
+      name: "Dungeon Stone & Cobble",
+      palette: {
+        outline: "#100e12",
+        shadow: "#2c2a32",
+        mid: "#4e4a56",
+        light: "#726e7c",
+        highlight: "#a29eac",
+        accent: "#7a6554",
+        secondaryDark: "#0c0a0e",
+        secondaryMid: "#1a181e",
+        secondaryLight: "#3a3642",
+        speck: "#060508",
+      },
+    },
+    snow: {
+      id: "snow",
+      name: "Snow & Frost Rock",
+      palette: {
+        outline: "#3e5262",
+        shadow: "#9eb6c8",
+        mid: "#e4f0f6",
+        light: "#f4fafc",
+        highlight: "#ffffff",
+        accent: "#8ec8e6",
+        secondaryDark: "#2a323a",
+        secondaryMid: "#46525c",
+        secondaryLight: "#6c7a86",
+        speck: "#1a2026",
+      },
+    },
+  };
+
+  const BIOME_ORDER = ["lush", "desert", "water", "dungeon", "snow"];
+
+  PTF.PALETTE_KEYS = PALETTE_KEYS;
+  PTF.BIOMES = BIOMES;
+  PTF.BIOME_ORDER = BIOME_ORDER;
+  PTF.clonePalette = clonePalette;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* Tile renderer.
+   1. Build a crisp blob mask from the 8-neighbor bitmask (rounded outer
+      corners, circular inner-corner bites, corner-gated diagonals).
+   2. Scallop organic biomes with a periodic wave so the silhouette reads
+      as grass, snow, or shoreline instead of a geometric blob.
+   3. Fill with palette-only colors. Interior texture is toroidal, so the
+      fully surrounded tile repeats with no hard seam. */
+(function (PTF) {
+  "use strict";
+
+  function normalize(options) {
+    const size = options.size === 32 ? 32 : 16;
+    const biome = PTF.BIOMES[options.biome] ? options.biome : "lush";
+    const seed = (options.seed >>> 0);
+    let detail = options.detail | 0;
+    if (detail < 0) detail = 0;
+    if (detail > 100) detail = 100;
+    const maxB = size >> 2;
+    let border = options.border | 0;
+    if (!border) border = maxB;
+    if (border < 2) border = 2;
+    if (border > maxB) border = maxB;
+    const palette = options.palette || PTF.BIOMES[biome].palette;
+    return { size: size, biome: biome, seed: seed, detail: detail, border: border, palette: palette };
+  }
+
+  function hexToRgb(hex) {
+    const h = hex.charAt(0) === "#" ? hex.slice(1) : hex;
+    return [
+      parseInt(h.slice(0, 2), 16),
+      parseInt(h.slice(2, 4), 16),
+      parseInt(h.slice(4, 6), 16),
+    ];
+  }
+
+  function paletteRgb(palette) {
+    const rgb = {};
+    const keys = PTF.PALETTE_KEYS;
+    for (let i = 0; i < keys.length; i++) {
+      rgb[keys[i][0]] = hexToRgb(palette[keys[i][0]]);
+    }
+    return rgb;
+  }
+
+  function clamp01(v) {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
+  }
+
+  function ramp(t, x, y, colors) {
+    const n = colors.length;
+    /* Tiny hash grain, not ordered dither — Bayer grids read as a checkerboard. */
+    const grain = (PTF.hash01(x, y, 0x51f00d) - 0.5) * 0.06;
+    let v = t + grain;
+    if (v < 0) v = 0;
+    if (v > 0.999) v = 0.999;
+    return colors[(v * n) | 0];
+  }
+
+  function flagsFromMask(mask) {
+    const g = PTF.gateMask(mask);
+    const n = PTF.decodeMask(g);
+    return {
+      mask: g,
+      n: n.top,
+      ne: n.topRight,
+      e: n.right,
+      se: n.bottomRight,
+      s: n.bottom,
+      sw: n.bottomLeft,
+      w: n.left,
+      nw: n.topLeft,
+    };
+  }
+
+  function dist2(x, y, cx, cy) {
+    const dx = x + 0.5 - cx;
+    const dy = y + 0.5 - cy;
+    return dx * dx + dy * dy;
+  }
+
+  function keepOuterCorner(x, y, S, B, f) {
+    const r = B;
+    const r2 = r * r;
+    const px = x + 0.5;
+    const py = y + 0.5;
+
+    if (!f.n && !f.e) {
+      const ax = S - 2 * B;
+      const ay = 2 * B;
+      if (px > ax && py < ay) {
+        const dx = px - ax;
+        const dy = py - ay;
+        if (dx * dx + dy * dy > r2) return false;
+      }
+    }
+    if (!f.n && !f.w) {
+      const ax = 2 * B;
+      const ay = 2 * B;
+      if (px < ax && py < ay) {
+        const dx = px - ax;
+        const dy = py - ay;
+        if (dx * dx + dy * dy > r2) return false;
+      }
+    }
+    if (!f.s && !f.e) {
+      const ax = S - 2 * B;
+      const ay = S - 2 * B;
+      if (px > ax && py > ay) {
+        const dx = px - ax;
+        const dy = py - ay;
+        if (dx * dx + dy * dy > r2) return false;
+      }
+    }
+    if (!f.s && !f.w) {
+      const ax = 2 * B;
+      const ay = S - 2 * B;
+      if (px < ax && py > ay) {
+        const dx = px - ax;
+        const dy = py - ay;
+        if (dx * dx + dy * dy > r2) return false;
+      }
+    }
+    return true;
+  }
+
+  function baseInside(x, y, S, B, f) {
+    const lx = x < B;
+    const rx = x >= S - B;
+    const ty = y < B;
+    const by = y >= S - B;
+    let filled = true;
+    if (ty && !f.n) filled = false;
+    if (by && !f.s) filled = false;
+    if (lx && !f.w) filled = false;
+    if (rx && !f.e) filled = false;
+    if (!filled) return false;
+
+    const r2 = B * B;
+    if (ty && rx && f.n && f.e && !f.ne && dist2(x, y, S, 0) < r2) return false;
+    if (by && rx && f.s && f.e && !f.se && dist2(x, y, S, S) < r2) return false;
+    if (by && lx && f.s && f.w && !f.sw && dist2(x, y, 0, S) < r2) return false;
+    if (ty && lx && f.n && f.w && !f.nw && dist2(x, y, 0, 0) < r2) return false;
+    return keepOuterCorner(x, y, S, B, f);
+  }
+
+  function sampleSrc(src, x, y, S, f) {
+    if (x >= 0 && y >= 0 && x < S && y < S) return src[y * S + x] === 1;
+    if (x < 0) return f.w;
+    if (x >= S) return f.e;
+    if (y < 0) return f.n;
+    if (y >= S) return f.s;
+    return false;
+  }
+
+  function frozenEdge(x, y, S, f) {
+    if (y === 0 && f.n) return true;
+    if (y === S - 1 && f.s) return true;
+    if (x === 0 && f.w) return true;
+    if (x === S - 1 && f.e) return true;
+    return false;
+  }
+
+  function isBoundary(src, x, y, S, f) {
+    const here = sampleSrc(src, x, y, S, f);
+    return sampleSrc(src, x - 1, y, S, f) !== here
+      || sampleSrc(src, x + 1, y, S, f) !== here
+      || sampleSrc(src, x, y - 1, S, f) !== here
+      || sampleSrc(src, x, y + 1, S, f) !== here;
+  }
+
+  function waveAt(x, y, S, seed) {
+    const phase1 = PTF.hash01(1, 7, seed + 17) * Math.PI * 2;
+    const phase2 = PTF.hash01(3, 11, seed + 29) * Math.PI * 2;
+    const s1 = Math.sin((x / S) * Math.PI * 4 + phase1);
+    const s2 = Math.sin((y / S) * Math.PI * 6 + phase2);
+    return s1 * 0.65 + s2 * 0.35;
+  }
+
+  function scallop(inside, S, B, f, seed, detail, biome) {
+    if (detail < 6) return;
+    const src = inside.slice();
+    const organicTop = biome === "lush" || biome === "snow";
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        if (frozenEdge(x, y, S, f)) continue;
+        if (x > B + 1 && y > B + 1 && x < S - B - 2 && y < S - B - 2) continue;
+        if (!isBoundary(src, x, y, S, f)) continue;
+        const i = y * S + x;
+        const w = waveAt(x, y, S, seed);
+        const here = src[i] === 1;
+        const topFacing = here && !sampleSrc(src, x, y - 1, S, f);
+        let thresh = biome === "water" ? 0.62 : 0.5;
+        if (organicTop && topFacing) thresh = 0.28;
+        if (here && w < -thresh) inside[i] = 0;
+        else if (!here && w > thresh && (
+          sampleSrc(src, x - 1, y, S, f) || sampleSrc(src, x + 1, y, S, f)
+          || sampleSrc(src, x, y - 1, S, f) || sampleSrc(src, x, y + 1, S, f)
+        )) inside[i] = 1;
+      }
+    }
+    if (S < 32 || detail < 35) return;
+    const mid = inside.slice();
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        if (frozenEdge(x, y, S, f)) continue;
+        if (!isBoundary(mid, x, y, S, f)) continue;
+        const i = y * S + x;
+        const w = waveAt(x + 2, y + 1, S, seed + 4);
+        const here = mid[i] === 1;
+        if (here && w < -0.72) inside[i] = 0;
+        else if (!here && w > 0.72) inside[i] = 1;
+      }
+    }
+  }
+
+  function addTufts(inside, tuft, S, B, f, seed, detail, biome) {
+    const density = 0.1 + (detail / 100) * 0.28;
+    if (biome === "lush" && !f.n) {
+      for (let x = 0; x < S; x++) {
+        if (PTF.hash01(x, 3, seed + 77) > density) continue;
+        let top = -1;
+        for (let y = 0; y < S; y++) {
+          if (inside[y * S + x]) { top = y; break; }
+        }
+        if (top <= 0) continue;
+        const y1 = top - 1;
+        if (frozenEdge(x, y1, S, f) || inside[y1 * S + x]) continue;
+        const tall = y1 > 0 && PTF.hash01(x, 9, seed + 79) < 0.62 && !frozenEdge(x, y1 - 1, S, f);
+        if (tall && !inside[(y1 - 1) * S + x]) {
+          inside[y1 * S + x] = 1;
+          tuft[y1 * S + x] = 1;
+          inside[(y1 - 1) * S + x] = 1;
+          tuft[(y1 - 1) * S + x] = 2;
+        } else {
+          inside[y1 * S + x] = 1;
+          tuft[y1 * S + x] = 2;
+        }
+      }
+    }
+    if (biome === "lush" && detail > 20) {
+      growSideTufts(inside, tuft, S, f, seed, density * 0.45, !f.w, true);
+      growSideTufts(inside, tuft, S, f, seed + 13, density * 0.45, !f.e, false);
+    }
+    if (biome === "snow" && !f.s) {
+      for (let x = 0; x < S; x++) {
+        if (PTF.hash01(x, 5, seed + 81) > density * 0.85) continue;
+        let bottom = -1;
+        for (let y = S - 1; y >= 0; y--) {
+          if (inside[y * S + x]) { bottom = y; break; }
+        }
+        if (bottom < 0 || bottom >= S - 1) continue;
+        const y1 = bottom + 1;
+        if (frozenEdge(x, y1, S, f) || inside[y1 * S + x]) continue;
+        inside[y1 * S + x] = 1;
+        tuft[y1 * S + x] = 1;
+        if (y1 + 1 < S && PTF.hash01(x, 6, seed + 82) < 0.4 && !frozenEdge(x, y1 + 1, S, f) && !inside[(y1 + 1) * S + x]) {
+          inside[(y1 + 1) * S + x] = 1;
+          tuft[(y1 + 1) * S + x] = 2;
+        }
+      }
+    }
+  }
+
+  function growSideTufts(inside, tuft, S, f, seed, density, active, left) {
+    if (!active) return;
+    for (let y = 0; y < S; y++) {
+      if (PTF.hash01(left ? 1 : 2, y, seed) > density) continue;
+      let edge = -1;
+      if (left) {
+        for (let x = 0; x < S; x++) {
+          if (inside[y * S + x]) { edge = x; break; }
+        }
+        if (edge <= 0) continue;
+        const x1 = edge - 1;
+        if (frozenEdge(x1, y, S, f) || inside[y * S + x1]) continue;
+        inside[y * S + x1] = 1;
+        tuft[y * S + x1] = 2;
+      } else {
+        for (let x = S - 1; x >= 0; x--) {
+          if (inside[y * S + x]) { edge = x; break; }
+        }
+        if (edge < 0 || edge >= S - 1) continue;
+        const x1 = edge + 1;
+        if (frozenEdge(x1, y, S, f) || inside[y * S + x1]) continue;
+        inside[y * S + x1] = 1;
+        tuft[y * S + x1] = 2;
+      }
+    }
+  }
+
+  function buildMasks(opt, mask) {
+    const S = opt.size;
+    const B = opt.border;
+    const f = flagsFromMask(mask);
+    const inside = new Uint8Array(S * S);
+    const tuft = new Uint8Array(S * S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        inside[y * S + x] = baseInside(x, y, S, B, f) ? 1 : 0;
+      }
+    }
+    if (opt.biome === "lush" || opt.biome === "snow" || opt.biome === "water") {
+      scallop(inside, S, B, f, opt.seed, opt.detail, opt.biome);
+    }
+    if (opt.biome === "lush" || opt.biome === "snow") {
+      addTufts(inside, tuft, S, B, f, opt.seed, opt.detail, opt.biome);
+    }
+    return { inside: inside, tuft: tuft, flags: f };
+  }
+
+  function sampleInside(inside, x, y, S, f) {
+    if (x >= 0 && y >= 0 && x < S && y < S) return inside[y * S + x] === 1;
+    if (x < 0) return f.w;
+    if (x >= S) return f.e;
+    if (y < 0) return f.n;
+    if (y >= S) return f.s;
+    return false;
+  }
+
+  function fieldSand(x, y, S, seed, detail) {
+    const phase = PTF.hash01(4, 1, seed) * Math.PI * 2;
+    const ripples = Math.sin((y / S) * Math.PI * 8 + Math.sin((x / S) * Math.PI * 2 + phase) * 1.15);
+    const grain = PTF.hash01(x, y, seed + 33);
+    let n = 0.48 + ripples * 0.4 + (grain - 0.5) * (0.06 + detail / 800);
+    if (grain > 0.97) n -= 0.28;
+    if (grain < 0.025) n += 0.22;
+    return clamp01(n);
+  }
+
+  function fieldSandstone(x, y, S, seed) {
+    const strata = Math.sin((y / S) * Math.PI * 4 + 0.4);
+    const grain = PTF.hash01(x, y, seed + 44);
+    let n = 0.4 + strata * 0.32 + (grain - 0.5) * 0.14;
+    if (grain > 0.97) n -= 0.22;
+    return clamp01(n);
+  }
+
+  function fieldWater(x, y, S, seed, detail) {
+    const phase = PTF.hash01(8, 2, seed) * Math.PI * 2;
+    const wave = Math.sin((y / S) * Math.PI * 6 + Math.sin((x / S) * Math.PI * 2 + phase) * 0.7);
+    const depth = 0.5 + 0.5 * Math.sin((y / S) * Math.PI * 4 + phase * 0.15);
+    const grain = PTF.hash01(x, y, seed + 60);
+    let n = 0.2 + depth * 0.34 + wave * 0.16 + (grain - 0.5) * (0.05 + detail / 700);
+    if (grain > 0.992) n = 0.96;
+    return clamp01(n);
+  }
+
+  function fieldShore(x, y, S, seed) {
+    let n = PTF.fbm(x, y, S, seed + 66);
+    n = 0.4 + n * 0.4;
+    if (PTF.hash01(x, y, seed + 67) > 0.94) n += 0.35;
+    if (PTF.hash01(x >> 1, y >> 1, seed + 68) > 0.9) n -= 0.25;
+    return clamp01(n);
+  }
+
+  function fieldRock(x, y, S, seed) {
+    const n = PTF.fbm(x, y, S, seed + 70);
+    const vein = PTF.fbm(x, y, S, seed + 80);
+    if (vein < 0.16) return 0.02;
+    return 0.25 + n * 0.6;
+  }
+
+  function fieldSnow(x, y, S, seed, detail) {
+    const dune = Math.sin((x / S) * Math.PI * 2 + PTF.hash01(5, 5, seed) * 0.01);
+    const n = PTF.fbm(x, y, S, seed + 21);
+    const h = PTF.hash01(x, y, seed + 22);
+    let t = 0.18 + n * (0.55 + detail / 500) + dune * 0.14 + (h - 0.5) * 0.1;
+    if (h > 0.988) t = 1;
+    if (h < 0.018) t = 0.04;
+    return clamp01(t);
+  }
+
+  function brickColor(x, y, S, seed, detail, rgb) {
+    const unit = S >= 32 ? 16 : 8;
+    const row = Math.floor(y / unit);
+    const shift = (row & 1) ? (unit >> 1) : 0;
+    const mx = (x + shift) % unit;
+    const my = y % unit;
+    if (my === 0 || mx === 0) {
+      const n = PTF.hash01(x, y, seed + 12);
+      if (n > 0.82) return rgb.accent;
+      if (n < 0.2) return rgb.outline;
+      return rgb.shadow;
+    }
+    const brickX = Math.floor(((x + shift) % S) / unit);
+    const variation = PTF.hash01(brickX, row, seed + 7);
+    let body = rgb.mid;
+    if (variation > 0.72) body = rgb.light;
+    else if (variation < 0.28) body = rgb.shadow;
+    if (mx === 1 || my === 1) body = variation > 0.5 ? rgb.highlight : rgb.light;
+    if (mx === unit - 1 || my === unit - 1) body = rgb.shadow;
+    if (detail > 12 && mx > 2 && my > 2 && mx < unit - 2 && my < unit - 2) {
+      if (PTF.hash01(brickX, row, seed + 21) > 0.8) {
+        const cx = 2 + Math.floor(PTF.hash01(brickX, row, seed + 22) * (unit - 4));
+        const y0 = 2 + Math.floor(PTF.hash01(brickX, row, seed + 26) * (unit - 5));
+        const len = PTF.hash01(brickX, row, seed + 25) > 0.5 ? 3 : 2;
+        if (mx === cx && my >= y0 && my < y0 + len) return rgb.outline;
+      }
+    }
+    if (PTF.hash01(x, y, seed + 4) > 0.96) return rgb.shadow;
+    if (mx === unit - 2 && my === unit - 2 && variation > 0.8) return rgb.accent;
+    return body;
+  }
+
+  const ROLE_FILL = 0;
+  const ROLE_OUTLINE = 1;
+  const ROLE_SUN = 2;
+  const ROLE_SHADE = 3;
+  const ROLE_BEVEL_L = 4;
+  const ROLE_BEVEL_R = 5;
+
+  function roleAt(inside, tuft, x, y, S, f) {
+    const i = y * S + x;
+    if (tuft[i] === 2) return "tip";
+    if (tuft[i] === 1) return "tuft";
+    if (!inside[i]) return "out";
+    const up = sampleInside(inside, x, y - 1, S, f);
+    const down = sampleInside(inside, x, y + 1, S, f);
+    const left = sampleInside(inside, x - 1, y, S, f);
+    const right = sampleInside(inside, x + 1, y, S, f);
+    if (!up || !down || !left || !right) return ROLE_OUTLINE;
+    function isOutline(nx, ny) {
+      if (!sampleInside(inside, nx, ny, S, f)) return false;
+      return !sampleInside(inside, nx, ny - 1, S, f)
+        || !sampleInside(inside, nx, ny + 1, S, f)
+        || !sampleInside(inside, nx - 1, ny, S, f)
+        || !sampleInside(inside, nx + 1, ny, S, f);
+    }
+    if (isOutline(x, y - 1)) return ROLE_SUN;
+    if (isOutline(x, y + 1)) return ROLE_SHADE;
+    if (isOutline(x - 1, y)) return ROLE_BEVEL_L;
+    if (isOutline(x + 1, y)) return ROLE_BEVEL_R;
+    return ROLE_FILL;
+  }
+
+  function grassColors(role, x, y, opt, rgb) {
+    if (role === "tip") return rgb.accent;
+    if (role === "tuft") return rgb.highlight;
+    if (role === ROLE_OUTLINE) return rgb.outline;
+    if (role === ROLE_SUN) return rgb.accent;
+    if (role === ROLE_SHADE) return rgb.shadow;
+    if (role === ROLE_BEVEL_L) return rgb.light;
+    if (role === ROLE_BEVEL_R) return rgb.shadow;
+    const S = opt.size;
+    const h = PTF.hash01(x, y, opt.seed + 3);
+    const clump = PTF.fineNoise(x, y, S, opt.seed);
+    if (PTF.hash01(x, 2, opt.seed + 5) > 0.9) {
+      const by = Math.floor(PTF.hash01(x, 4, opt.seed + 6) * S);
+      if (y === by) return rgb.accent;
+      if (y === (by + 1) % S) return rgb.highlight;
+    }
+    if (h > 0.965) return rgb.highlight;
+    if (h < 0.045) return rgb.shadow;
+    if (clump > 0.66) return h > 0.45 ? rgb.light : rgb.mid;
+    if (clump < 0.34) return h < 0.55 ? rgb.shadow : rgb.mid;
+    if (h > 0.8) return rgb.light;
+    return rgb.mid;
+  }
+
+  function dirtColors(x, y, opt, rgb) {
+    const h = PTF.hash01(x, y, opt.seed + 51);
+    const clump = PTF.fineNoise(x, y, opt.size, opt.seed + 50);
+    if (h > 0.975) return rgb.speck;
+    if (h < 0.03) return rgb.secondaryLight;
+    if (clump > 0.68) return rgb.secondaryLight;
+    if (clump < 0.3 || h < 0.14) return rgb.secondaryDark;
+    return rgb.secondaryMid;
+  }
+
+  function sandColors(role, x, y, opt, rgb) {
+    if (role === ROLE_OUTLINE) return rgb.outline;
+    if (role === ROLE_SUN || role === ROLE_BEVEL_L) return rgb.highlight;
+    if (role === ROLE_SHADE || role === ROLE_BEVEL_R) return rgb.shadow;
+    const t = fieldSand(x, y, opt.size, opt.seed, opt.detail);
+    if (t > 0.9) return rgb.accent;
+    return ramp(t, x, y, [rgb.shadow, rgb.mid, rgb.light, rgb.highlight]);
+  }
+
+  function sandstoneColors(x, y, opt, rgb) {
+    const t = fieldSandstone(x, y, opt.size, opt.seed);
+    if (t < 0.18) return rgb.speck;
+    return ramp(t, x, y, [rgb.secondaryDark, rgb.secondaryMid, rgb.secondaryLight]);
+  }
+
+  function adjacentInside(inside, x, y, S, f) {
+    return sampleInside(inside, x - 1, y, S, f)
+      || sampleInside(inside, x + 1, y, S, f)
+      || sampleInside(inside, x, y - 1, S, f)
+      || sampleInside(inside, x, y + 1, S, f);
+  }
+
+  function nearInside(inside, x, y, S, f) {
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) continue;
+        if (sampleInside(inside, x + dx, y + dy, S, f)) return true;
+      }
+    }
+    return false;
+  }
+
+  function waterEdgeColor(x, y, seed, rgb) {
+    const h = PTF.hash01(x, y, seed + 99);
+    if (h > 0.78) return rgb.accent;
+    if (h > 0.5) return rgb.highlight;
+    if (h > 0.28) return rgb.light;
+    return rgb.mid;
+  }
+
+  function waterColors(role, inside, x, y, opt, rgb, f) {
+    const S = opt.size;
+    if (role === "out") {
+      if (adjacentInside(inside, x, y, S, f)) {
+        const h = PTF.hash01(x, y, opt.seed + 100);
+        if (h > 0.62) return rgb.accent;
+        if (h > 0.38) return rgb.highlight;
+      } else if (nearInside(inside, x, y, S, f) && PTF.hash01(x, y, opt.seed + 101) > 0.86) {
+        return rgb.highlight;
+      }
+      return shoreOrSand(x, y, opt, rgb);
+    }
+    if (role === ROLE_OUTLINE || role === "tip" || role === "tuft") return waterEdgeColor(x, y, opt.seed, rgb);
+    if (role === ROLE_SUN) return rgb.light;
+    const t = fieldWater(x, y, S, opt.seed, opt.detail);
+    if (PTF.hash01(x, y, opt.seed + 61) > 0.992) return rgb.highlight;
+    return ramp(t, x, y, [rgb.shadow, rgb.mid, rgb.light]);
+  }
+
+  function shoreOrSand(x, y, opt, rgb) {
+    const t = fieldShore(x, y, opt.size, opt.seed);
+    if (PTF.hash01(x, y, opt.seed + 67) > 0.96) return rgb.speck;
+    return ramp(t, x, y, [rgb.secondaryDark, rgb.secondaryMid, rgb.secondaryLight]);
+  }
+
+  function stoneColors(role, x, y, opt, rgb) {
+    if (role === ROLE_OUTLINE) return rgb.outline;
+    if (role === ROLE_SUN || role === ROLE_BEVEL_L) return rgb.light;
+    if (role === ROLE_SHADE || role === ROLE_BEVEL_R) return rgb.shadow;
+    if (role === "tip" || role === "tuft") return rgb.light;
+    return brickColor(x, y, opt.size, opt.seed, opt.detail, rgb);
+  }
+
+  function voidColors(x, y, opt, rgb) {
+    const h = PTF.hash01(x, y, opt.seed + 70);
+    if (h > 0.985) return rgb.secondaryLight;
+    if (h > 0.93) return rgb.secondaryMid;
+    if (h < 0.06) return rgb.speck;
+    return rgb.secondaryDark;
+  }
+
+  function snowColors(role, x, y, opt, rgb, inside, f) {
+    if (role === "tip") return rgb.highlight;
+    if (role === "tuft") return rgb.light;
+    if (role === ROLE_OUTLINE) {
+      const S = opt.size;
+      if (!sampleInside(inside, x, y + 1, S, f)) return rgb.accent;
+      if (!sampleInside(inside, x, y - 1, S, f)) return rgb.highlight;
+      return rgb.outline;
+    }
+    if (role === ROLE_SUN || role === ROLE_BEVEL_L) return rgb.highlight;
+    if (role === ROLE_SHADE) return rgb.accent;
+    if (role === ROLE_BEVEL_R) return rgb.shadow;
+    const t = fieldSnow(x, y, opt.size, opt.seed, opt.detail);
+    if (t > 0.97) return rgb.highlight;
+    return ramp(t, x, y, [rgb.shadow, rgb.mid, rgb.light, rgb.highlight]);
+  }
+
+  function frostColors(x, y, opt, rgb) {
+    const t = fieldRock(x, y, opt.size, opt.seed + 90);
+    if (t < 0.1) return rgb.speck;
+    return ramp(t, x, y, [rgb.secondaryDark, rgb.secondaryMid, rgb.secondaryLight]);
+  }
+
+  function colorAt(biome, role, inside, x, y, opt, rgb, f) {
+    if (biome === "lush") {
+      if (role === "out") return dirtColors(x, y, opt, rgb);
+      return grassColors(role, x, y, opt, rgb);
+    }
+    if (biome === "desert") {
+      if (role === "out") return sandstoneColors(x, y, opt, rgb);
+      return sandColors(role, x, y, opt, rgb);
+    }
+    if (biome === "water") return waterColors(role, inside, x, y, opt, rgb, f);
+    if (biome === "dungeon") {
+      if (role === "out") return voidColors(x, y, opt, rgb);
+      return stoneColors(role, x, y, opt, rgb);
+    }
+    if (role === "out") return frostColors(x, y, opt, rgb);
+    return snowColors(role, x, y, opt, rgb, inside, f);
+  }
+
+  function paint(opt, mask, groundOnly) {
+    const built = groundOnly
+      ? { inside: new Uint8Array(opt.size * opt.size), tuft: new Uint8Array(opt.size * opt.size), flags: flagsFromMask(0) }
+      : buildMasks(opt, mask);
+    const S = opt.size;
+    const rgb = paletteRgb(opt.palette);
+    const img = new Uint8ClampedArray(S * S * 4);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const role = groundOnly ? "out" : roleAt(built.inside, built.tuft, x, y, S, built.flags);
+        const c = colorAt(opt.biome, role, built.inside, x, y, opt, rgb, built.flags);
+        const i = (y * S + x) * 4;
+        img[i] = c[0];
+        img[i + 1] = c[1];
+        img[i + 2] = c[2];
+        img[i + 3] = 255;
+      }
+    }
+    return { pixels: img, inside: built.inside, tuft: built.tuft };
+  }
+
+  function renderTile(mask, options) {
+    return paint(normalize(options), mask, false).pixels;
+  }
+
+  function renderGround(options) {
+    return paint(normalize(options), 0, true).pixels;
+  }
+
+  function tileMask(mask, options) {
+    const opt = normalize(options);
+    const built = buildMasks(opt, mask);
+    return built.inside;
+  }
+
+  function renderAtlas(options) {
+    const opt = normalize(options);
+    const cols = PTF.ATLAS_COLS;
+    const rows = PTF.ATLAS_ROWS;
+    const S = opt.size;
+    const width = cols * S;
+    const height = rows * S;
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = 12;
+      pixels[i + 1] = 12;
+      pixels[i + 2] = 16;
+      pixels[i + 3] = 255;
+    }
+    for (let t = 0; t < PTF.TILES.length; t++) {
+      const tile = PTF.TILES[t];
+      const src = renderTile(tile.bitmask, opt);
+      const ox = tile.col * S;
+      const oy = tile.row * S;
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const si = (y * S + x) * 4;
+          const di = ((oy + y) * width + (ox + x)) * 4;
+          pixels[di] = src[si];
+          pixels[di + 1] = src[si + 1];
+          pixels[di + 2] = src[si + 2];
+          pixels[di + 3] = 255;
+        }
+      }
+    }
+    return { width: width, height: height, pixels: pixels, tileSize: S };
+  }
+
+  function blit(dst, dstW, dx, dy, src, srcW, srcH) {
+    for (let y = 0; y < srcH; y++) {
+      for (let x = 0; x < srcW; x++) {
+        const si = (y * srcW + x) * 4;
+        const di = ((dy + y) * dstW + (dx + x)) * 4;
+        dst[di] = src[si];
+        dst[di + 1] = src[si + 1];
+        dst[di + 2] = src[si + 2];
+        dst[di + 3] = src[si + 3];
+      }
+    }
+  }
+
+  PTF.normalizeOptions = normalize;
+  PTF.hexToRgb = hexToRgb;
+  PTF.renderTile = renderTile;
+  PTF.renderGround = renderGround;
+  PTF.tileMask = tileMask;
+  PTF.renderAtlas = renderAtlas;
+  PTF.blit = blit;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* Test-map autotiling. Empty cells show the secondary ground so coastlines
+   meet a continuous material instead of a void. */
+(function (PTF) {
+  "use strict";
+
+  const SAMPLE_ROWS = [
+    "....................",
+    "....................",
+    "......########......",
+    "....############....",
+    "...##############...",
+    "...#####....#####...",
+    "..######....######..",
+    "..#####......#####..",
+    "..######....######..",
+    "...#####....#####...",
+    "....############....",
+    "......##########..#.",
+    "........######......",
+    "....................",
+  ];
+
+  function sampleCells(cols, rows) {
+    const cells = new Uint8Array(cols * rows);
+    for (let y = 0; y < SAMPLE_ROWS.length && y < rows; y++) {
+      const row = SAMPLE_ROWS[y];
+      for (let x = 0; x < row.length && x < cols; x++) {
+        if (row.charAt(x) === "#") cells[y * cols + x] = 1;
+      }
+    }
+    return cells;
+  }
+
+  function cellOn(cells, cols, rows, x, y) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return false;
+    return cells[y * cols + x] === 1;
+  }
+
+  function maskForCell(cells, cols, rows, x, y) {
+    const B = PTF.BITS;
+    let m = 0;
+    if (cellOn(cells, cols, rows, x, y - 1)) m |= B.N;
+    if (cellOn(cells, cols, rows, x + 1, y - 1)) m |= B.NE;
+    if (cellOn(cells, cols, rows, x + 1, y)) m |= B.E;
+    if (cellOn(cells, cols, rows, x + 1, y + 1)) m |= B.SE;
+    if (cellOn(cells, cols, rows, x, y + 1)) m |= B.S;
+    if (cellOn(cells, cols, rows, x - 1, y + 1)) m |= B.SW;
+    if (cellOn(cells, cols, rows, x - 1, y)) m |= B.W;
+    if (cellOn(cells, cols, rows, x - 1, y - 1)) m |= B.NW;
+    return PTF.gateMask(m);
+  }
+
+  function buildCache(options) {
+    const cache = new Map();
+    for (let i = 0; i < PTF.TILES.length; i++) {
+      const tile = PTF.TILES[i];
+      cache.set(tile.bitmask, PTF.renderTile(tile.bitmask, options));
+    }
+    return { cache: cache, ground: PTF.renderGround(options), size: PTF.normalizeOptions(options).size };
+  }
+
+  function renderMap(cells, cols, rows, cache) {
+    const S = cache.size;
+    const width = cols * S;
+    const height = rows * S;
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let src;
+        if (!cells[y * cols + x]) src = cache.ground;
+        else src = cache.cache.get(maskForCell(cells, cols, rows, x, y));
+        PTF.blit(pixels, width, x * S, y * S, src, S, S);
+      }
+    }
+    return { width: width, height: height, pixels: pixels };
+  }
+
+  PTF.SAMPLE_ROWS = SAMPLE_ROWS;
+  PTF.sampleCells = sampleCells;
+  PTF.maskForCell = maskForCell;
+  PTF.buildCache = buildCache;
+  PTF.renderMap = renderMap;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* Seam checker. Compares wrap-around steps on the interior tile to the
+   texture's own interior steps. A periodic pattern scores 100. A hard
+   edge that exists only on the wrap is flagged in red. */
+(function (PTF) {
+  "use strict";
+
+  function colorDist(pixels, size, x0, y0, x1, y1) {
+    const i0 = (y0 * size + x0) * 4;
+    const i1 = (y1 * size + x1) * 4;
+    const dr = pixels[i0] - pixels[i1];
+    const dg = pixels[i0 + 1] - pixels[i1 + 1];
+    const db = pixels[i0 + 2] - pixels[i1 + 2];
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  function percentile(values, p) {
+    const sorted = values.slice().sort(function (a, b) { return a - b; });
+    const i = Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))));
+    return sorted[i];
+  }
+
+  function mean(values) {
+    let s = 0;
+    for (let i = 0; i < values.length; i++) s += values[i];
+    return s / values.length;
+  }
+
+  function analyzeSeams(pixels, size) {
+    /* Reference steps stay off the outer pixel so a bad edge cannot set
+       its own threshold. Wrap steps are flagged when they jump harder
+       than that interior contrast. */
+    const horiz = [];
+    const vert = [];
+    const wrapH = new Array(size);
+    const wrapV = new Array(size);
+    const x0 = 1;
+    const x1 = size - 3;
+    const y0 = 1;
+    const y1 = size - 3;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) horiz.push(colorDist(pixels, size, x, y, x + 1, y));
+    }
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) vert.push(colorDist(pixels, size, x, y, x, y + 1));
+    }
+    for (let y = 0; y < size; y++) wrapH[y] = colorDist(pixels, size, size - 1, y, 0, y);
+    for (let x = 0; x < size; x++) wrapV[x] = colorDist(pixels, size, x, size - 1, x, 0);
+    /* p99 covers legitimate specks and brick edges. Only a wrap step
+       clearly harder than those counts as a seam. */
+    const pH = percentile(horiz, 0.99);
+    const pV = percentile(vert, 0.99);
+    const threshH = Math.max(pH * 1.35, pH + 14);
+    const threshV = Math.max(pV * 1.35, pV + 14);
+    const mask = new Uint8Array(size * size);
+    let flagged = 0;
+    for (let y = 0; y < size; y++) {
+      if (wrapH[y] > threshH) {
+        flagged++;
+        mask[y * size + (size - 1)] = 1;
+        mask[y * size] = 1;
+      }
+    }
+    for (let x = 0; x < size; x++) {
+      if (wrapV[x] > threshV) {
+        flagged++;
+        mask[(size - 1) * size + x] = 1;
+        mask[x] = 1;
+      }
+    }
+    const total = size * 2;
+    const score = Math.round(100 * (1 - flagged / total));
+    return {
+      score: score,
+      flagged: flagged,
+      total: total,
+      mask: mask,
+      meanWrapH: mean(wrapH),
+      meanWrapV: mean(wrapV),
+      meanInnerH: mean(horiz),
+      meanInnerV: mean(vert),
+    };
+  }
+
+  function renderSeamPreview(tilePixels, size, seam) {
+    const w = size * 3;
+    const h = size * 3;
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let ty = 0; ty < 3; ty++) {
+      for (let tx = 0; tx < 3; tx++) {
+        PTF.blit(out, w, tx * size, ty * size, tilePixels, size, size);
+      }
+    }
+    for (let ty = 0; ty < 3; ty++) {
+      for (let tx = 0; tx < 3; tx++) {
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (!seam.mask[y * size + x]) continue;
+            const di = ((ty * size + y) * w + (tx * size + x)) * 4;
+            out[di] = 255;
+            out[di + 1] = 48;
+            out[di + 2] = 64;
+            out[di + 3] = 255;
+          }
+        }
+      }
+    }
+    return { width: w, height: h, pixels: out };
+  }
+
+  PTF.analyzeSeams = analyzeSeams;
+  PTF.renderSeamPreview = renderSeamPreview;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* PNG watermark plus JSON, Godot 4 TileSet, and Tiled wangset writers.
+   String exports are pure so tests can validate them without a browser. */
+(function (PTF) {
+  "use strict";
+
+  const FONT = {
+    A: [0b0110, 0b1001, 0b1111, 0b1001, 0b1001],
+    C: [0b0111, 0b1000, 0b1000, 0b1000, 0b0111],
+    D: [0b1110, 0b1001, 0b1001, 0b1001, 0b1110],
+    E: [0b1111, 0b1000, 0b1110, 0b1000, 0b1111],
+    F: [0b1111, 0b1000, 0b1110, 0b1000, 0b1000],
+    G: [0b0111, 0b1000, 0b1011, 0b1001, 0b0111],
+    I: [0b1110, 0b0100, 0b0100, 0b0100, 0b1110],
+    L: [0b1000, 0b1000, 0b1000, 0b1000, 0b1111],
+    M: [0b1001, 0b1111, 0b1111, 0b1001, 0b1001],
+    N: [0b1001, 0b1101, 0b1011, 0b1001, 0b1001],
+    O: [0b0110, 0b1001, 0b1001, 0b1001, 0b0110],
+    P: [0b1110, 0b1001, 0b1110, 0b1000, 0b1000],
+    R: [0b1110, 0b1001, 0b1110, 0b1010, 0b1001],
+    T: [0b1111, 0b0100, 0b0100, 0b0100, 0b0100],
+    X: [0b1001, 0b1001, 0b0110, 0b1001, 0b1001],
+    " ": [0, 0, 0, 0, 0],
+  };
+
+  const WATERMARK = "PIXEL TERRAIN FORGE DEMO";
+
+  function blend(pixels, w, h, x, y, r, g, b, a) {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const i = (y * w + x) * 4;
+    const t = a / 255;
+    pixels[i] = Math.round(pixels[i] * (1 - t) + r * t);
+    pixels[i + 1] = Math.round(pixels[i + 1] * (1 - t) + g * t);
+    pixels[i + 2] = Math.round(pixels[i + 2] * (1 - t) + b * t);
+    pixels[i + 3] = 255;
+  }
+
+  function drawText(pixels, w, h, text, x0, y0, r, g, b, a) {
+    let x = x0 | 0;
+    const y = y0 | 0;
+    for (let c = 0; c < text.length; c++) {
+      const glyph = FONT[text.charAt(c)] || FONT[" "];
+      for (let row = 0; row < 5; row++) {
+        const bits = glyph[row];
+        for (let col = 0; col < 4; col++) {
+          if (bits & (1 << (3 - col))) blend(pixels, w, h, x + col, y + row, r, g, b, a);
+        }
+      }
+      x += 5;
+    }
+  }
+
+  function applyWatermark(pixels, w, h) {
+    const text = WATERMARK;
+    const tw = text.length * 5;
+    const y = h - 7;
+    const x = Math.max(1, w - tw - 2);
+    drawText(pixels, w, h, text, x + 1, y + 1, 0, 0, 0, 160);
+    drawText(pixels, w, h, text, x, y, 255, 248, 230, 210);
+    const step = Math.max(28, Math.floor(h / 4));
+    for (let k = -8; k < 14; k++) {
+      drawText(pixels, w, h, text, -8 + k * 18, -12 + k * step, 255, 255, 255, 46);
+    }
+  }
+
+  function xmlEscape(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function buildMapping(options) {
+    const opt = PTF.normalizeOptions(options);
+    const biome = PTF.BIOMES[opt.biome];
+    return {
+      generator: "Pixel Terrain Forge",
+      version: 1,
+      tileSize: opt.size,
+      columns: PTF.ATLAS_COLS,
+      rows: PTF.ATLAS_ROWS,
+      biome: opt.biome,
+      biomeName: biome.name,
+      seed: opt.seed,
+      detail: opt.detail,
+      border: opt.border,
+      palette: PTF.clonePalette(opt.palette),
+      tiles: PTF.TILES.map(function (tile) {
+        return {
+          index: tile.index,
+          col: tile.col,
+          row: tile.row,
+          bitmask: tile.bitmask,
+          neighbors: {
+            top: tile.neighbors.top,
+            topRight: tile.neighbors.topRight,
+            right: tile.neighbors.right,
+            bottomRight: tile.neighbors.bottomRight,
+            bottom: tile.neighbors.bottom,
+            bottomLeft: tile.neighbors.bottomLeft,
+            left: tile.neighbors.left,
+            topLeft: tile.neighbors.topLeft,
+          },
+        };
+      }),
+    };
+  }
+
+  function colorLiteral(hex) {
+    const rgb = PTF.hexToRgb(hex);
+    function f(c) { return (c / 255).toFixed(6); }
+    return "Color(" + f(rgb[0]) + ", " + f(rgb[1]) + ", " + f(rgb[2]) + ", 1)";
+  }
+
+  function uid(seed, salt) {
+    const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+    let x = (seed ^ salt) >>> 0;
+    let s = "uid://";
+    for (let i = 0; i < 13; i++) {
+      x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+      s += chars[x % 36];
+    }
+    return s;
+  }
+
+  function buildTres(options) {
+    const opt = PTF.normalizeOptions(options);
+    const biome = PTF.BIOMES[opt.biome];
+    const lines = [];
+    lines.push('[gd_resource type="TileSet" format=3 load_steps=3 uid="' + uid(opt.seed, 0x51e) + '"]');
+    lines.push("");
+    lines.push('[ext_resource type="Texture2D" uid="' + uid(opt.seed, 0x7e2) + '" path="res://' + PTF.PNG_NAME + '" id="Texture2D"]');
+    lines.push("");
+    lines.push('[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ptf"]');
+    lines.push('texture = ExtResource("Texture2D")');
+    lines.push("texture_region_size = Vector2i(" + opt.size + ", " + opt.size + ")");
+    for (let i = 0; i < PTF.TILES.length; i++) {
+      const tile = PTF.TILES[i];
+      const key = tile.col + ":" + tile.row + "/0";
+      lines.push(key + " = 0");
+      lines.push(key + "/terrain_set = 0");
+      lines.push(key + "/terrain = 0");
+      for (let p = 0; p < PTF.GODOT_PEERS.length; p++) {
+        const prop = PTF.GODOT_PEERS[p][0];
+        const neighbor = PTF.GODOT_PEERS[p][1];
+        const value = tile.neighbors[neighbor] ? 0 : -1;
+        lines.push(key + "/terrains_peering_bit/" + prop + " = " + value);
+      }
+    }
+    lines.push("");
+    lines.push("[resource]");
+    lines.push("tile_size = Vector2i(" + opt.size + ", " + opt.size + ")");
+    lines.push("terrain_set_0/mode = 0");
+    lines.push('terrain_set_0/terrain_0/name = "' + biome.name.replace(/"/g, "") + '"');
+    lines.push("terrain_set_0/terrain_0/color = " + colorLiteral(opt.palette.mid));
+    lines.push('sources/0 = SubResource("TileSetAtlasSource_ptf")');
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  function buildTsx(options) {
+    const opt = PTF.normalizeOptions(options);
+    const biome = PTF.BIOMES[opt.biome];
+    const cols = PTF.ATLAS_COLS;
+    const rows = PTF.ATLAS_ROWS;
+    const count = cols * rows;
+    const width = cols * opt.size;
+    const height = rows * opt.size;
+    const lines = [];
+    lines.push('<?xml version="1.0" encoding="UTF-8"?>');
+    lines.push(
+      '<tileset version="1.10" tiledversion="1.11.2" name="' + xmlEscape(biome.name) +
+      '" tilewidth="' + opt.size + '" tileheight="' + opt.size +
+      '" tilecount="' + count + '" columns="' + cols + '">'
+    );
+    lines.push(
+      ' <image source="' + PTF.PNG_NAME + '" width="' + width + '" height="' + height + '"/>'
+    );
+    lines.push(" <wangsets>");
+    lines.push(
+      '  <wangset name="' + xmlEscape(biome.name) + '" type="mixed" tile="-1">'
+    );
+    lines.push(
+      '   <wangcolor name="' + xmlEscape(biome.name) + '" color="' + opt.palette.mid +
+      '" tile="-1" probability="1"/>'
+    );
+    for (let i = 0; i < PTF.TILES.length; i++) {
+      const tile = PTF.TILES[i];
+      const wang = PTF.WANG_ORDER.map(function (key) {
+        return tile.neighbors[key] ? "1" : "0";
+      }).join(",");
+      const tileid = tile.row * cols + tile.col;
+      lines.push('   <wangtile tileid="' + tileid + '" wangid="' + wang + '"/>');
+    }
+    lines.push("  </wangset>");
+    lines.push(" </wangsets>");
+    lines.push("</tileset>");
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  function isFullEdition() {
+    return PTF.EDITION === "full";
+  }
+
+  PTF.WATERMARK_TEXT = WATERMARK;
+  PTF.applyWatermark = applyWatermark;
+  PTF.buildMapping = buildMapping;
+  PTF.buildTres = buildTres;
+  PTF.buildTsx = buildTsx;
+  PTF.isFullEdition = isFullEdition;
+})(globalThis.PTF = globalThis.PTF || {});
+
+/* Studio UI. Generation stays in the pure modules; this file only wires
+   controls, painting, and downloads. */
+(function (PTF) {
+  "use strict";
+
+  const $ = function (id) { return document.getElementById(id); };
+
+  const state = {
+    biome: PTF.DEFAULT_BIOME,
+    seed: PTF.DEFAULT_SEED,
+    size: PTF.DEFAULT_SIZE,
+    detail: PTF.DEFAULT_DETAIL,
+    border: 4,
+    palette: PTF.clonePalette(PTF.BIOMES[PTF.DEFAULT_BIOME].palette),
+    tool: "paint",
+    cols: PTF.MAP_COLS,
+    rows: PTF.MAP_ROWS,
+    cells: null,
+    cache: null,
+    painting: false,
+    erase: false,
+  };
+
+  function borderRange(size) {
+    return size === 32 ? { min: 2, max: 8, def: 8 } : { min: 2, max: 4, def: 4 };
+  }
+
+  function options() {
+    return {
+      biome: state.biome,
+      seed: state.seed >>> 0,
+      size: state.size,
+      detail: state.detail,
+      border: state.border,
+      palette: state.palette,
+    };
+  }
+
+  function setStatus(text) {
+    $("status").textContent = text;
+  }
+
+  function fitScale(pxW, pxH, maxW, maxH, cap) {
+    const s = Math.floor(Math.min(maxW / pxW, maxH / pxH));
+    return Math.max(1, Math.min(cap, s));
+  }
+
+  function applyCanvasScale(canvas, scale) {
+    canvas.style.width = (canvas.width * scale) + "px";
+    canvas.style.height = (canvas.height * scale) + "px";
+  }
+
+  function put(canvas, pixels, w, h) {
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels), w, h), 0, 0);
+  }
+
+  function sizeGrid(overlay, canvas, cols, rows) {
+    const rect = canvas.getBoundingClientRect();
+    overlay.style.width = canvas.style.width;
+    overlay.style.height = canvas.style.height;
+    overlay.style.backgroundSize = (rect.width / cols) + "px " + (rect.height / rows) + "px";
+  }
+
+  function rebuildCache() {
+    state.cache = PTF.buildCache(options());
+  }
+
+  function drawSwatch() {
+    const pixels = PTF.renderTile(PTF.FULL_MASK, options());
+    const canvas = $("swatch");
+    put(canvas, pixels, state.size, state.size);
+    canvas.style.width = "48px";
+    canvas.style.height = "48px";
+  }
+
+  function drawMap() {
+    const map = PTF.renderMap(state.cells, state.cols, state.rows, state.cache);
+    const canvas = $("map-canvas");
+    put(canvas, map.pixels, map.width, map.height);
+    const scale = fitScale(map.width, map.height, 1040, 680, 6);
+    applyCanvasScale(canvas, scale);
+    sizeGrid($("map-grid-overlay"), canvas, state.cols, state.rows);
+  }
+
+  function redrawCellNeighborhood(cx, cy) {
+    const S = state.cache.size;
+    const canvas = $("map-canvas");
+    const ctx = canvas.getContext("2d");
+    for (let y = cy - 1; y <= cy + 1; y++) {
+      for (let x = cx - 1; x <= cx + 1; x++) {
+        if (x < 0 || y < 0 || x >= state.cols || y >= state.rows) continue;
+        let src;
+        if (!state.cells[y * state.cols + x]) src = state.cache.ground;
+        else src = state.cache.cache.get(PTF.maskForCell(state.cells, state.cols, state.rows, x, y));
+        const img = new ImageData(new Uint8ClampedArray(src), S, S);
+        ctx.putImageData(img, x * S, y * S);
+      }
+    }
+  }
+
+  function drawAtlas() {
+    const atlas = PTF.renderAtlas(options());
+    const canvas = $("atlas-canvas");
+    put(canvas, atlas.pixels, atlas.width, atlas.height);
+    const scale = state.size === 16 ? 6 : 4;
+    applyCanvasScale(canvas, scale);
+    sizeGrid($("atlas-grid-overlay"), canvas, PTF.ATLAS_COLS, PTF.ATLAS_ROWS);
+    const labels = $("atlas-labels-grid");
+    labels.style.width = canvas.style.width;
+    labels.innerHTML = "";
+    for (let i = 0; i < PTF.ATLAS_COLS * PTF.ATLAS_ROWS; i++) {
+      const div = document.createElement("div");
+      const tile = PTF.TILES[i];
+      div.textContent = tile ? tile.bitmask.toString(16).toUpperCase().padStart(2, "0") : "";
+      labels.appendChild(div);
+    }
+  }
+
+  function drawSeam() {
+    const pixels = PTF.renderTile(PTF.FULL_MASK, options());
+    const seam = PTF.analyzeSeams(pixels, state.size);
+    const preview = PTF.renderSeamPreview(pixels, state.size, seam);
+    const canvas = $("seam-canvas");
+    put(canvas, preview.pixels, preview.width, preview.height);
+    const scale = state.size === 16 ? 8 : 5;
+    applyCanvasScale(canvas, scale);
+    const score = $("seam-score");
+    score.textContent = seam.score + "/100";
+    score.className = seam.score >= 90 ? "good" : seam.score >= 70 ? "warn" : "bad";
+    $("seam-detail").textContent = seam.flagged === 0
+      ? "No wrap discontinuities. The interior tile is seamless."
+      : seam.flagged + " of " + seam.total + " wrap edges flagged.";
+  }
+
+  function refresh() {
+    rebuildCache();
+    drawSwatch();
+    drawMap();
+    drawAtlas();
+    drawSeam();
+    const opt = PTF.normalizeOptions(options());
+    setStatus(PTF.BIOMES[opt.biome].name + " · seed " + opt.seed + " · " + opt.size + "×" + opt.size + " · " + PTF.TILES.length + " tiles");
+  }
+
+  function paintAt(event) {
+    const canvas = $("map-canvas");
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - rect.left) / rect.width) * canvas.width / state.cache.size);
+    const y = Math.floor(((event.clientY - rect.top) / rect.height) * canvas.height / state.cache.size);
+    if (x < 0 || y < 0 || x >= state.cols || y >= state.rows) return;
+    const i = y * state.cols + x;
+    const value = state.erase ? 0 : 1;
+    if (state.cells[i] === value) return;
+    state.cells[i] = value;
+    redrawCellNeighborhood(x, y);
+  }
+
+  function buildPalette() {
+    const root = $("palette");
+    root.innerHTML = "";
+    const keys = PTF.PALETTE_KEYS;
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i][0];
+      const label = keys[i][1];
+      const wrap = document.createElement("label");
+      wrap.className = "swatch";
+      const input = document.createElement("input");
+      input.type = "color";
+      input.value = state.palette[key];
+      input.setAttribute("aria-label", label);
+      input.addEventListener("input", function () {
+        state.palette[key] = input.value;
+        refresh();
+      });
+      const span = document.createElement("span");
+      span.className = "swatch-label";
+      span.textContent = label;
+      wrap.appendChild(input);
+      wrap.appendChild(span);
+      root.appendChild(wrap);
+    }
+  }
+
+  function syncBorderControl() {
+    const range = borderRange(state.size);
+    const input = $("border");
+    input.min = String(range.min);
+    input.max = String(range.max);
+    if (state.border < range.min || state.border > range.max) state.border = range.def;
+    input.value = String(state.border);
+    $("border-val").textContent = String(state.border);
+  }
+
+  function loadBiome(id) {
+    state.biome = id;
+    state.palette = PTF.clonePalette(PTF.BIOMES[id].palette);
+    buildPalette();
+    refresh();
+  }
+
+  function downloadBlob(blob, filename) {
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function downloadText(text, filename, mime) {
+    downloadBlob(new Blob([text], { type: mime }), filename);
+  }
+
+  function downloadPixels(pixels, w, h, filename, watermark) {
+    const copy = new Uint8ClampedArray(pixels);
+    if (watermark) PTF.applyWatermark(copy, w, h);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d").putImageData(new ImageData(copy, w, h), 0, 0);
+    canvas.toBlob(function (blob) {
+      downloadBlob(blob, filename);
+    });
+  }
+
+  function openUpgrade(feature) {
+    $("upgrade-lead").textContent = feature + " is included in the Full Offline Edition.";
+    $("upgrade").classList.add("open");
+  }
+
+  function requireFull(feature) {
+    if (PTF.isFullEdition()) return true;
+    openUpgrade(feature);
+    return false;
+  }
+
+  function bindEdition() {
+    const full = PTF.isFullEdition();
+    const badge = $("edition-badge");
+    badge.textContent = full ? "Full Edition" : "Demo";
+    badge.classList.toggle("full", full);
+    $("demo-banner").hidden = full;
+    $("export-clean").hidden = full;
+    $("export-png").textContent = full ? "Export PNG" : "Export watermarked PNG";
+    const price = PTF.ITCH_PRICE;
+    $("demo-banner").innerHTML = full ? "" :
+      'Demo build. PNG export carries a subtle watermark. Clean PNG, JSON, Godot 4, and Tiled export ship in the <a data-itch href="#">Full Offline Edition</a> (' + price + ').';
+    document.querySelectorAll("[data-itch]").forEach(function (node) {
+      node.href = PTF.ITCH_URL;
+      node.target = "_blank";
+      node.rel = "noopener";
+    });
+    $("upgrade-price").textContent = price + " on itch.io";
+    $("footer-note").innerHTML = full
+      ? "Pixel Terrain Forge — Full Offline Edition. Exports reference <code>pixel_terrain_atlas.png</code>."
+      : 'Pixel Terrain Forge demo. <a data-itch href="#">Full Offline Edition</a> · ' + price;
+    document.querySelectorAll("[data-itch]").forEach(function (node) {
+      node.href = PTF.ITCH_URL;
+      node.target = "_blank";
+      node.rel = "noopener";
+    });
+  }
+
+  function initBiomes() {
+    const select = $("biome");
+    PTF.BIOME_ORDER.forEach(function (id) {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = PTF.BIOMES[id].name;
+      select.appendChild(option);
+    });
+    select.value = state.biome;
+    select.addEventListener("change", function () { loadBiome(select.value); });
+  }
+
+  function init() {
+    state.cells = PTF.sampleCells(state.cols, state.rows);
+    bindEdition();
+    initBiomes();
+    buildPalette();
+    syncBorderControl();
+
+    $("seed").addEventListener("change", function () {
+      const n = Number($("seed").value);
+      state.seed = (Number.isFinite(n) ? n : 0) >>> 0;
+      $("seed").value = String(state.seed);
+      refresh();
+    });
+    $("randomize").addEventListener("click", function () {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      state.seed = buf[0];
+      $("seed").value = String(state.seed);
+      refresh();
+    });
+    $("detail").addEventListener("input", function () {
+      state.detail = Number($("detail").value);
+      $("detail-val").textContent = String(state.detail);
+      refresh();
+    });
+    $("border").addEventListener("input", function () {
+      state.border = Number($("border").value);
+      $("border-val").textContent = String(state.border);
+      refresh();
+    });
+    function setSize(size) {
+      state.size = size;
+      $("size-16").classList.toggle("active", size === 16);
+      $("size-32").classList.toggle("active", size === 32);
+      $("size-16").setAttribute("aria-pressed", size === 16 ? "true" : "false");
+      $("size-32").setAttribute("aria-pressed", size === 32 ? "true" : "false");
+      syncBorderControl();
+      refresh();
+    }
+    $("size-16").addEventListener("click", function () { setSize(16); });
+    $("size-32").addEventListener("click", function () { setSize(32); });
+    $("reset-palette").addEventListener("click", function () { loadBiome(state.biome); });
+    $("reset-map").addEventListener("click", function () {
+      state.cells = PTF.sampleCells(state.cols, state.rows);
+      drawMap();
+      setStatus("Sample island restored");
+    });
+    $("clear-map").addEventListener("click", function () {
+      state.cells = new Uint8Array(state.cols * state.rows);
+      drawMap();
+      setStatus("Map cleared");
+    });
+
+    function setTool(tool) {
+      state.tool = tool;
+      $("tool-paint").classList.toggle("active", tool === "paint");
+      $("tool-erase").classList.toggle("active", tool === "erase");
+      $("tool-paint").setAttribute("aria-pressed", tool === "paint" ? "true" : "false");
+      $("tool-erase").setAttribute("aria-pressed", tool === "erase" ? "true" : "false");
+    }
+    $("tool-paint").addEventListener("click", function () { setTool("paint"); });
+    $("tool-erase").addEventListener("click", function () { setTool("erase"); });
+
+    const map = $("map-canvas");
+    map.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+    map.addEventListener("pointerdown", function (event) {
+      state.painting = true;
+      state.erase = event.button === 2 || event.shiftKey || state.tool === "erase";
+      map.setPointerCapture(event.pointerId);
+      paintAt(event);
+    });
+    map.addEventListener("pointermove", function (event) {
+      if (!state.painting) return;
+      paintAt(event);
+    });
+    map.addEventListener("pointerup", function () { state.painting = false; });
+    map.addEventListener("pointercancel", function () { state.painting = false; });
+
+    $("map-grid").addEventListener("change", function () {
+      $("map-grid-overlay").hidden = !$("map-grid").checked;
+    });
+    $("atlas-grid").addEventListener("change", function () {
+      $("atlas-grid-overlay").hidden = !$("atlas-grid").checked;
+    });
+    $("atlas-labels").addEventListener("change", function () {
+      $("atlas-labels-grid").hidden = !$("atlas-labels").checked;
+    });
+
+    document.querySelectorAll(".tabs button").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const tab = button.getAttribute("data-tab");
+        document.querySelectorAll(".tabs button").forEach(function (other) {
+          const on = other === button;
+          other.classList.toggle("active", on);
+          other.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".view").forEach(function (view) {
+          view.classList.toggle("active", view.id === "view-" + tab);
+        });
+        if (tab === "atlas") sizeGrid($("atlas-grid-overlay"), $("atlas-canvas"), PTF.ATLAS_COLS, PTF.ATLAS_ROWS);
+        if (tab === "map") sizeGrid($("map-grid-overlay"), $("map-canvas"), state.cols, state.rows);
+      });
+    });
+
+    $("export-png").addEventListener("click", function () {
+      const atlas = PTF.renderAtlas(options());
+      const watermark = !PTF.isFullEdition();
+      downloadPixels(atlas.pixels, atlas.width, atlas.height, PTF.PNG_NAME, watermark);
+      setStatus(watermark ? "Downloaded watermarked " + PTF.PNG_NAME : "Downloaded " + PTF.PNG_NAME);
+    });
+    $("export-clean").addEventListener("click", function () {
+      if (!requireFull("A watermark-free PNG atlas")) return;
+      const atlas = PTF.renderAtlas(options());
+      downloadPixels(atlas.pixels, atlas.width, atlas.height, PTF.PNG_NAME, false);
+    });
+    $("export-json").addEventListener("click", function () {
+      if (!requireFull("The JSON bitmask mapping")) return;
+      downloadText(JSON.stringify(PTF.buildMapping(options()), null, 2), PTF.JSON_NAME, "application/json");
+      setStatus("Downloaded " + PTF.JSON_NAME);
+    });
+    $("export-tres").addEventListener("click", function () {
+      if (!requireFull("The Godot 4 TileSet")) return;
+      downloadText(PTF.buildTres(options()), PTF.TRES_NAME, "text/plain");
+      setStatus("Downloaded " + PTF.TRES_NAME);
+    });
+    $("export-tsx").addEventListener("click", function () {
+      if (!requireFull("The Tiled wangset")) return;
+      downloadText(PTF.buildTsx(options()), PTF.TSX_NAME, "text/xml");
+      setStatus("Downloaded " + PTF.TSX_NAME);
+    });
+
+    $("upgrade-close").addEventListener("click", function () {
+      $("upgrade").classList.remove("open");
+    });
+    $("upgrade").addEventListener("click", function (event) {
+      if (event.target === $("upgrade")) $("upgrade").classList.remove("open");
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") $("upgrade").classList.remove("open");
+      if (event.key === "r" && event.target.tagName !== "INPUT" && event.target.tagName !== "SELECT") {
+        $("randomize").click();
+      }
+    });
+
+    refresh();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})(globalThis.PTF = globalThis.PTF || {});
+
+</script>
+</body>
+</html>
