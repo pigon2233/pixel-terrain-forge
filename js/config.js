@@ -4,7 +4,7 @@
   "use strict";
 
   PTF.EDITION = "demo";
-  PTF.ITCH_URL = "https://itch.io";
+  PTF.ITCH_URL = "https://jasonliao1126.itch.io/pixel-terrain-forge";
   PTF.ITCH_PRICE = "$7.99";
 
   PTF.ATLAS_COLS = 8;
