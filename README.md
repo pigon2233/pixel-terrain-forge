@@ -46,7 +46,7 @@ In the full edition, **Export PNG** is watermark-free. **JSON mapping**, **Godot
 ## Import into Godot 4
 
 1. Export the PNG atlas and the `.tres` TileSet from the full edition.
-2. Put both files in the Godot project. The resource expects the texture at `res://pixel_terrain_atlas.png`. If you move the PNG, change the `ExtResource` path in the `.tres`.
+2. Put both files together in the same folder anywhere in the Godot project. The resource references the texture by the relative path `pixel_terrain_atlas.png`, so it resolves next to the `.tres`. If you put the PNG somewhere else, change the `ext_resource` path in the `.tres`.
 3. The TileSet uses `terrain_set_0/mode = 0` (Match Corners and Sides) and one terrain. Every atlas cell used by the 47-tile set has `terrain_set = 0`, `terrain = 0`, and all eight `terrains_peering_bit/*` values (`0` = this terrain, `-1` = empty).
 4. Instance a `TileMapLayer`, assign the TileSet, and paint with the Terrain tab. Godot picks the blob tile from the peering bits.
 

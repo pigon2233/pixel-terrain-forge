@@ -204,6 +204,18 @@ assert(tres.includes('[gd_resource type="TileSet" format=3'), "tres header");
 assert(tres.includes('ExtResource("Texture2D")'), "tres texture ref");
 assert(tres.includes('type="Texture2D"'), "tres texture type");
 assert(tres.includes("pixel_terrain_atlas.png"), "tres png name");
+const extLine = tres.split("\n").find((l) => l.startsWith("[ext_resource"));
+assertEqual(extLine, '[ext_resource type="Texture2D" path="pixel_terrain_atlas.png" id="Texture2D"]', "tres ext_resource line");
+assert(!/uid=/.test(extLine), "tres ext_resource has no uid");
+assert(!tres.includes("res://"), "tres texture path is relative");
+function tresUid(text) {
+  const m = text.match(/^\[gd_resource [^\n]*uid="(uid:\/\/[a-z0-9]{13})"\]$/m);
+  return m ? m[1] : null;
+}
+assert(tresUid(tres) !== null, "tres resource uid format");
+assertEqual(tresUid(PTF.buildTres(opts())), tresUid(tres), "tres uid deterministic");
+assert(tresUid(PTF.buildTres(opts({ biome: "desert" }))) !== tresUid(tres), "tres uid differs by biome");
+assert(tresUid(PTF.buildTres(opts({ size: 32, border: 8 }))) !== tresUid(tres), "tres uid differs by size");
 assert(tres.includes("terrain_set_0/mode = 0"), "match corners and sides");
 assert(tres.includes('sources/0 = SubResource("TileSetAtlasSource_ptf")'), "atlas source");
 const tileHeaders = tres.match(/^\d+:\d+\/0 = 0$/gm);

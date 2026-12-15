@@ -112,9 +112,18 @@
     return "Color(" + f(rgb[0]) + ", " + f(rgb[1]) + ", " + f(rgb[2]) + ", 1)";
   }
 
-  function uid(seed, salt) {
+  function fnv1a(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function uid(biome, size, seed) {
     const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-    let x = (seed ^ salt) >>> 0;
+    let x = fnv1a(biome + "|" + size + "|" + seed);
     let s = "uid://";
     for (let i = 0; i < 13; i++) {
       x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
@@ -127,9 +136,9 @@
     const opt = PTF.normalizeOptions(options);
     const biome = PTF.BIOMES[opt.biome];
     const lines = [];
-    lines.push('[gd_resource type="TileSet" format=3 load_steps=3 uid="' + uid(opt.seed, 0x51e) + '"]');
+    lines.push('[gd_resource type="TileSet" format=3 load_steps=3 uid="' + uid(opt.biome, opt.size, opt.seed) + '"]');
     lines.push("");
-    lines.push('[ext_resource type="Texture2D" uid="' + uid(opt.seed, 0x7e2) + '" path="res://' + PTF.PNG_NAME + '" id="Texture2D"]');
+    lines.push('[ext_resource type="Texture2D" path="' + PTF.PNG_NAME + '" id="Texture2D"]');
     lines.push("");
     lines.push('[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ptf"]');
     lines.push('texture = ExtResource("Texture2D")');
