@@ -5,7 +5,7 @@ function createScene(canvas) {
   const { sin, cos, round, PI } = Math;
   const ready = Promise.all("sky citadel pines bridge ledge coals vow hollow blade bane".split(" ").map(name => {
     art[name] = new Image();
-    art[name].src = `art/${name}.png`;
+    art[name].src = window.ashenArt?.[name] ?? `art/${name}.png`;
     return art[name].decode();
   }));
   let camera = 0, time = 0, shake = 0, sparks = [], labels = [];

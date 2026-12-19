@@ -5,8 +5,10 @@
   "description": "Procedural pixel terrain and seamless 47-tile blob autotile generator for Godot 4 and Tiled.",
   "type": "module",
   "scripts": {
-    "test": "node test/test.js",
+    "test": "node test/test.js && node --test test/game.js",
+    "start": "python3 -m http.server 8000 --directory game",
     "build": "node build.js",
+    "build:game": "node scripts/build-game.js",
     "dump": "node scripts/dump-previews.js"
   }
 }

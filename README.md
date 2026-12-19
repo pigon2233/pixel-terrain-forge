@@ -4,6 +4,16 @@ Procedural pixel terrain and a seamless **47-tile blob autotile** generator for 
 
 **Live demo:** [https://pigon2233.github.io/pixel-terrain-forge/](https://pigon2233.github.io/pixel-terrain-forge/)
 
+## 灰燼誓約 · Ashen Vow
+
+Open [game/index.html](game/index.html) in a browser to play the standalone 2D action game in Traditional Chinese. No install or network connection is required. Alternatively, `npm start` serves just the game on port 8000 with Python 3. `npm run build:game` packs the game and its original artwork into `release/ashen-vow.html`, separately from the terrain editor.
+
+穿越殘月古橋，擊敗終鐘聖壇的守鐘者。用 **A / D** 或方向鍵移動，**Space** 跳躍，**J** 攻擊（可按住連斬），**K** 翻滾，**L** 喝藥。**Esc** 暫停、**M** 切換音效。手機可用畫面上的按鈕，建議橫向遊玩。
+
+靠近篝火按 **E** 可設定重生點、補給並讓敵人復活，按 **U** 花費魂火強化，再按 **E** 離開。死亡會掉落身上的魂火；再次死亡前回到原處即可拾回。進度只保留到關閉或重新整理頁面為止。
+
+## Terrain editor
+
 The demo includes the full generator, a paintable test map, the 47-tile atlas, and the seam checker. PNG downloads from the demo carry a small `PIXEL TERRAIN FORGE DEMO` watermark. Watermark-free PNG atlases, the JSON bitmask map, the Godot 4 TileSet, and the Tiled wangset are part of the [Full Offline Edition](https://itch.io) ($7.99). Change the store link in `js/config.js` (`ITCH_URL`) before you publish.
 
 ![Painted autotile test map](docs/screenshots/test-map.png)
@@ -66,11 +76,14 @@ In the full edition, **Export PNG** is watermark-free. **JSON mapping**, **Godot
 | `build.js` | Inlines the demo into `release/pixel-terrain-forge-full.html` |
 | `test/test.js` | Determinism, the 47 masks, seams, and export checks |
 | `itch-store-copy.md` | itch.io page copy |
+| `game/`, `test/game.js`, `scripts/build-game.js` | Ashen Vow game, combat tests and single-file packer |
 
 ## Tests
 
 ```bash
-node test/test.js
+npm test
 ```
+
+The game tests cover stamina, dodge timing, healing, platform pickups, checkpoint recovery and a full combat run through the boss's second phase.
 
 The suite checks that one seed is byte-identical across two runs and that a different seed changes the pixels, that all 47 canonical blob masks exist and corner bits are gated, that the interior tile’s wrap stays within the texture’s own contrast, and that the `.tres`, `.tsx`, JSON, and single-file build are structurally valid.
