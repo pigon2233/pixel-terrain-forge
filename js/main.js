@@ -249,13 +249,7 @@
     $("export-clean").hidden = full;
     $("export-png").textContent = full ? "Export PNG" : "Export watermarked PNG";
     const price = PTF.ITCH_PRICE;
-    $("demo-banner").innerHTML = full ? "" :
-      'Demo build. PNG export carries a subtle watermark. Clean PNG, JSON, Godot 4, and Tiled export ship in the <a data-itch href="#">Full Offline Edition</a> (' + price + ').';
-    document.querySelectorAll("[data-itch]").forEach(function (node) {
-      node.href = PTF.ITCH_URL;
-      node.target = "_blank";
-      node.rel = "noopener";
-    });
+    $("demo-price").textContent = price;
     $("upgrade-price").textContent = price + " on itch.io";
     $("footer-note").innerHTML = full
       ? "Pixel Terrain Forge — Full Offline Edition. Exports reference <code>pixel_terrain_atlas.png</code>."
