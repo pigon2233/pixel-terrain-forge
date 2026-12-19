@@ -130,11 +130,13 @@ main.battle .keys { display:none }
   #overlay { font-size:3cqw }
   #panel { padding:0 1em }
   .stats { font-size:1.63cqw; top:2em }
-  .region { top:13em; font-size:1.4cqw }
+  .region { top:16%; font-size:1.95cqw; white-space:nowrap }
   .region small { display:none }
+  .flask span,.souls span { font-size:2.36em }
+  .flask svg { width:2.95em }
   aside { font-size:1.85cqw; right:1.5em; top:1.5em }
   aside button { width:5em; height:5em; padding:1.3em }
   #boss { width:69%; margin:0; font-size:2cqw }
-  #notice { font-size:3cqw; width:90% }
-  #timing:not(:empty) { font-size:3cqw; top:30%; white-space:nowrap }
+  #notice { font-size:3.6cqw; width:90% }
+  #timing:not(:empty) { font-size:3.6cqw; top:26%; white-space:nowrap }
 }

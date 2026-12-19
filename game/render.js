@@ -296,7 +296,9 @@ function createScene(canvas) {
   function draw(g, dt) {
     time += dt;
     const w = canvas.width, h = canvas.height;
-    const target = clamp(g.hero.x - w * .45, 0, 2250 - w);
+    // On narrow screens reserve more room ahead of a running knight.
+    const lead = clamp((550 - w) * .34, 0, 38) * g.hero.vx / 194;
+    const target = clamp(g.hero.x - w * .45 + lead, 0, 2250 - w);
     camera += (target - camera) * (Math.abs(target - camera) > 340 ? 1 : 1 - Math.exp(-10 * dt));
     shake = Math.max(0, shake - dt * 19);
     ctx.save();

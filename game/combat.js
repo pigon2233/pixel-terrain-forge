@@ -6,7 +6,7 @@ const Ashen = (() => {
   const step = 1 / 120;
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
   const chain = ["slash", "lift", "finish"];
-  const parryWindow = .22;
+  const parryWindow = .265;
   const moves = {
     slash: { wind: .042, active: .106, total: .245, range: 71, damage: 24, cost: 12 },
     lift: { wind: .035, active: .11, total: .245, range: 75, damage: 21, cost: 12 },
@@ -130,7 +130,9 @@ const Ashen = (() => {
     event(g, heavy ? "impact" : "strike", e, damage);
     if (p.action === "plunge") {
       p.vy = -416;
+      p.bouncing = true;
       p.airDash = true;
+      p.dashLock = 0;
       p.stamina = Math.min(100, p.stamina + 16);
       event(g, "bounce", p);
     }
@@ -278,7 +280,6 @@ const Ashen = (() => {
       if (!p.hit) {
         const hits = g.enemies.filter(e => e.hp && reaches(p, e));
         for (const e of hits) strike(g, e);
-        if (hits.length && p.action === "plunge") p.bouncing = true;
       }
     }
     if (p.action === "heal" && p.age > .55 && !p.hit) {
@@ -321,6 +322,7 @@ const Ashen = (() => {
     p.stamina = Math.min(100, p.stamina + 38);
     p.invincible = .27;
     p.airDash = true;
+    p.dashLock = 0;
     act(p, "idle");
     act(e, "stagger");
     e.recoil = p.dir * 105;

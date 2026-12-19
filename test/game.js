@@ -87,12 +87,38 @@ test("jump height responds to release, with grace after leaving a platform", () 
 
 test("an aerial strike above an enemy bounces and restores air dash", () => {
   const g = create();
-  Object.assign(g.hero, { x: 449, y: 205, ground: false, airDash: false });
+  Object.assign(g.hero, { x: 449, y: 205, ground: false, airDash: false, dashLock: .24 });
   press(g, "slash");
   run(g, .1);
   assert.equal(g.hero.action, "plunge");
   assert.ok(g.hero.airDash && g.hero.vy < 0);
   assert.equal(g.enemies[0].hp, g.enemies[0].max - 32);
+  press(g, "dash");
+  update(g, 1);
+  assert.equal(g.hero.action, "dash");
+});
+
+test("a jump pressed shortly before landing does not get lost", () => {
+  const g = create();
+  press(g, "jump");
+  run(g, .61);
+  assert.ok(g.hero.vy > 0 && !g.hero.ground);
+  press(g, "jump");
+  run(g, .11);
+  assert.ok(g.hero.vy < 0 && !g.hero.ground);
+});
+
+test("responding on the gold cue deflects a boss strike and prevents the quake", () => {
+  const g = create();
+  g.hero.x = g.boss.x - 70;
+  g.boss.turn = 1;
+  for (let i = 0; i < 120 && !g.events.some(e => e.type === "cue"); i++) update(g);
+  assert.equal(g.boss.action, "quake");
+  press(g, "parry");
+  run(g, .42);
+  assert.equal(g.hero.hp, g.hero.max);
+  assert.equal(g.boss.action, "stagger");
+  assert.deepEqual(g.projectiles, []);
 });
 
 test("a parry can cancel an attack; the gold cue opens a short riposte window", () => {
