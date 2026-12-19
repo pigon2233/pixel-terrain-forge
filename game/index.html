@@ -63,16 +63,18 @@
     </button>
   </aside>
   <div id="notice" role="status"></div>
+  <div id="timing"></div>
   <div id="boss" hidden><span>守鐘者・瓦爾德</span><div class="bar hp"><i id="life"></i></div></div>
   <div class="keys">
     <span><kbd>A</kbd><kbd>D</kbd>移動</span><span><kbd>Space</kbd>跳躍</span>
-    <span><kbd>J</kbd>攻擊</span><span><kbd>K</kbd>翻滾</span>
+    <span><kbd>J</kbd>連斬</span><span><kbd>K</kbd>衝刺</span><span><kbd>F</kbd>格擋</span>
     <span><kbd>L</kbd>喝藥</span><span><kbd>E</kbd>互動</span>
   </div>
   <div id="touch">
     <button data-key="left" aria-label="左移">◀</button><button data-key="right" aria-label="右移">▶</button>
     <button data-key="rest">互動</button><button data-key="heal">喝藥</button>
-    <button data-key="jump">跳</button><button data-key="roll">滾</button><button data-key="slash">斬</button>
+    <button data-key="parry">擋</button><button data-key="jump">跳</button>
+    <button data-key="dash">衝</button><button data-key="slash">斬</button>
   </div>
   <div class="rotate">橫向遊玩可看見更遠的敵人</div>
   <div id="overlay" hidden>
@@ -80,7 +82,7 @@
       <small id="subtitle"></small>
       <h1 id="heading"></h1>
       <p id="description"></p>
-      <p id="bindings">A / D 移動　Space 跳躍　J 攻擊　K 翻滾<br>L 喝藥　E 篝火　U 強化　Esc 暫停</p>
+      <p id="bindings">A / D 移動　Space 跳躍　J 連斬　K 衝刺　F 格擋<br>L 喝藥　E 篝火　U 強化　Esc 暫停</p>
       <button id="upgrade" hidden></button>
       <button id="resume"></button>
     </div>
