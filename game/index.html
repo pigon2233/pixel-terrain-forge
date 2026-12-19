@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>灰燼誓約 · Ashen Vow</title>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main>
+  <canvas id="world" aria-label="灰燼誓約：穿過殘月古橋，擊敗守鐘者。按 Esc 暫停並查看操作。"></canvas>
+  <div class="shade"></div>
+  <section class="stats" aria-label="騎士狀態">
+    <div class="bar hp" title="生命"><i id="hp"></i></div>
+    <div class="bar stamina" title="耐力"><i id="stamina"></i></div>
+    <svg class="crest" viewBox="0 0 80 90" aria-hidden="true">
+      <defs>
+        <linearGradient id="brass" x2="0" y2="1">
+          <stop stop-color="#ffe8ae"/><stop offset=".48" stop-color="#c59550"/>
+          <stop offset=".7" stop-color="#795039"/><stop offset="1" stop-color="#f4ce89"/>
+        </linearGradient>
+        <radialGradient id="ruby"><stop stop-color="#ff6d32"/><stop offset="1" stop-color="#740c1c"/></radialGradient>
+      </defs>
+      <g fill="#14141c" stroke="url(#brass)" stroke-width="1.5">
+        <path d="M40 2 49 22 68 13 61 32 77 40 61 49 66 66 48 60 40 87 32 60 14 66 19 49 3 40 19 32 12 13 31 22Z"/>
+        <path d="M40 11 67 40 40 74 13 40Z" stroke-width="3"/>
+        <circle cx="40" cy="40" r="24"/><circle cx="40" cy="40" r="20" stroke-width="2"/>
+        <path fill="url(#ruby)" d="M40 17 56 40 40 65 24 40Z"/>
+      </g>
+      <path fill="#ffd488" d="M40 57Q23 49 34 34L35 42Q43 35 40 24Q55 42 46 51L46 44Z"/>
+      <path fill="#fff4c9" d="M39 54Q34 48 42 40L41 48 44 47Z"/>
+    </svg>
+    <div class="flask" title="琥珀瓶 · 回復生命">
+      <svg viewBox="0 0 32 38" aria-hidden="true">
+        <path fill="#472d21" stroke="#efbd75" d="M11 2H21V9H11Z"/>
+        <path fill="#271f26" stroke="url(#brass)" stroke-width="2" d="M10 7H22V10H20V15L27 21V30L22 35H10L5 30V21L12 15V10H10Z"/>
+        <path fill="#ff8222" d="M7 22 12 20 20 22 25 20V29L21 33H11L7 29Z"/>
+        <path fill="#ffe993" d="M8 22 12 20 21 22 12 23V28H9Z"/>
+        <path stroke="#ffd986" d="M10 13H22L26 17V22" fill="none"/>
+      </svg>
+      <span id="potions">3</span>
+    </div>
+  </section>
+  <div class="region"><div><span id="area">殘月古橋</span></div><small id="english">MOONFALL BRIDGE</small></div>
+  <aside>
+    <div class="souls" title="魂火 · 在篝火強化騎士">
+      <svg viewBox="0 0 36 44" aria-hidden="true">
+        <path fill="url(#brass)" d="M18 41C1 36 1 26 10 12Q8 22 12 23Q22 13 16 1Q28 8 24 22L31 14Q35 25 30 32L28 28Q26 38 18 41Z"/>
+        <path fill="#733c1d" d="M18 38Q7 33 16 23L16 29Q21 25 21 18Q29 33 18 38Z"/>
+        <path fill="#fff3b6" d="M17 37Q14 33 21 27Q22 34 17 37Z"/>
+      </svg>
+      <span id="souls">0</span>
+    </div>
+    <button id="sound" aria-label="關閉音效" title="音效 (M)">
+      <svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor" stroke="none"/>
+        <path id="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/>
+        <path id="mute" d="M16 9L22 15M16 15L22 9"/>
+      </svg>
+    </button>
+    <button id="pause" aria-label="暫停遊戲" title="暫停 (Esc)">
+      <svg viewBox="0 0 24 24"><path d="M8 4V20M16 4V20" stroke-width="4"/></svg>
+    </button>
+  </aside>
+  <div id="notice" role="status"></div>
+  <div id="boss" hidden><span>守鐘者・瓦爾德</span><div class="bar hp"><i id="life"></i></div></div>
+  <div class="keys">
+    <span><kbd>A</kbd><kbd>D</kbd>移動</span><span><kbd>Space</kbd>跳躍</span>
+    <span><kbd>J</kbd>攻擊</span><span><kbd>K</kbd>翻滾</span>
+    <span><kbd>L</kbd>喝藥</span><span><kbd>E</kbd>互動</span>
+  </div>
+  <div id="touch">
+    <button data-key="left" aria-label="左移">◀</button><button data-key="right" aria-label="右移">▶</button>
+    <button data-key="rest">互動</button><button data-key="heal">喝藥</button>
+    <button data-key="jump">跳</button><button data-key="roll">滾</button><button data-key="slash">斬</button>
+  </div>
+  <div id="overlay" hidden>
+    <div id="panel">
+      <small id="subtitle"></small>
+      <h1 id="heading"></h1>
+      <p id="description"></p>
+      <button id="upgrade" hidden></button>
+      <button id="resume"></button>
+    </div>
+  </div>
+</main>
+<script src="combat.js"></script>
+<script src="render.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
