@@ -132,7 +132,8 @@
   }
   let previous = 0, elapsed = 0;
   function frame(now) {
-    const dt = Math.min(.08, (now - previous) / 1000);
+    // Catch up through short rendering stalls, but never replay an entire background tab.
+    const dt = previous ? Math.min(.2, (now - previous) / 1000) : 0;
     previous = now;
     elapsed += dt;
     const down = new Set(held.values());

@@ -9,9 +9,10 @@ function createScene(canvas) {
     return art[name].decode();
   }));
   let camera = 0, time = 0, shake = 0, sparks = [], labels = [];
+  const fallen = new WeakMap();
   function resize() {
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    canvas.width = round(clamp(360 * aspect, 554, 720));
+    canvas.width = round(clamp(360 * aspect, Math.min(554, 408 * aspect), 720));
     canvas.height = round(canvas.width / aspect);
     ctx.imageSmoothingEnabled = false;
   }
@@ -41,7 +42,7 @@ function createScene(canvas) {
     if (["hurt", "strike", "kill", "rage"].includes(type)) {
       shake = type === "rage" ? 5 : 2.5;
       burst(x, y - 26, type === "kill" ? 58 : 22, type === "hurt" ? "#ff2749" : "#ff8139");
-      if (value) labels.push({ x, y: y - 72, text: type === "kill" ? `+${value}` : `−${value}`,
+      if (value) labels.push({ x, y: y - (type === "kill" ? 92 : 72), text: type === "kill" ? `+${value}` : `−${value}`,
         color: type === "hurt" ? "#ff6262" : type === "kill" ? "#ffd17b" : "#fff6d8", life: .78 });
     }
     if (type === "bell") burst(x, y - 6, 29, "#ffc453");
@@ -88,7 +89,7 @@ function createScene(canvas) {
     }
     ctx.globalAlpha = 1;
   }
-  function fighter(a) {
+  function fighter(a, fade = 0) {
     const foe = a.kind !== "hero", boss = a.kind === "boss";
     const move = moves[a.action];
     const windup = a.age < move.wind;
@@ -103,8 +104,12 @@ function createScene(canvas) {
     ctx.save();
     ctx.translate(round(a.x), round(a.y));
     ctx.scale(a.dir * a.size, a.size);
+    if (fade) {
+      ctx.globalAlpha = 1 - fade;
+      ctx.rotate(-fade * 1.5);
+    }
     pixel(-20, -1, 42, 3, "#02041696");
-    if (a.flash > 0) ctx.filter = "brightness(2.7)";
+    if (a.flash > 0 && fade < .18) ctx.filter = "brightness(2.7)";
     if (a.invincible > 0 && !rolling && Math.floor(time * 15) % 2) ctx.globalAlpha = .6;
     if (rolling) {
       ctx.translate(0, -21);
@@ -147,7 +152,7 @@ function createScene(canvas) {
       }
     }
     ctx.restore();
-    if (foe && !boss && a.hp < a.max) {
+    if (foe && !boss && a.hp > 0 && a.hp < a.max) {
       pixel(a.x - 21, a.y - 75 * a.size, 42, 4, "#120e14");
       pixel(a.x - 20, a.y - 75 * a.size + 1, round(a.hp / a.max * 40), 2, "#ed4747");
     }
@@ -171,7 +176,7 @@ function createScene(canvas) {
     camera += (target - camera) * (Math.abs(target - camera) > 340 ? 1 : Math.min(1, dt * 8));
     shake = Math.max(0, shake - dt * 19);
     ctx.save();
-    ctx.translate(round(sin(time * 180) * shake), round(h * .78 - floor + shake * cos(time * 132)));
+    ctx.translate(round(sin(time * 180) * shake), round(Math.min(39, h * .78 - floor) + shake * cos(time * 132)));
     ctx.drawImage(art.sky, -round(camera * .04), -44);
     for (let i = 0; i < 8; i++) {
       const x = 212 + (i * 37 + time * 5) % 119 - camera * .12;
@@ -195,7 +200,11 @@ function createScene(canvas) {
     if (g.boss.awake) {
       for (let i = 0; i < 10; i++) flame(gate - i * 2, floor, 68 + i * 14, i, true);
     }
-    for (const e of g.enemies) if (e.hp && e.x > camera - 120 && e.x < camera + w + 120) fighter(e);
+    for (const e of g.enemies) {
+      if (!e.hp && !fallen.has(e)) fallen.set(e, time);
+      const fade = e.hp ? 0 : (time - fallen.get(e)) / .48;
+      if (fade < 1 && e.x > camera - 120 && e.x < camera + w + 120) fighter(e, fade);
+    }
     if (g.hero.hp) fighter(g.hero);
     for (const wave of g.projectiles) {
       glow(wave.x, floor - 8, 29, "#ff47048a");

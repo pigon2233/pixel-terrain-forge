@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>灰燼誓約 · Ashen Vow</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c32136' stroke='%23eec679' stroke-width='2' d='M16 1 29 16 16 31 3 16Z'/%3E%3Cpath fill='%23ffe6aa' d='M16 25Q7 21 13 12L14 17Q18 15 16 6Q25 18 16 25Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="game.css">
 </head>
 <body>
@@ -73,11 +74,13 @@
     <button data-key="rest">互動</button><button data-key="heal">喝藥</button>
     <button data-key="jump">跳</button><button data-key="roll">滾</button><button data-key="slash">斬</button>
   </div>
+  <div class="rotate">橫向遊玩可看見更遠的敵人</div>
   <div id="overlay" hidden>
     <div id="panel">
       <small id="subtitle"></small>
       <h1 id="heading"></h1>
       <p id="description"></p>
+      <p id="bindings">A / D 移動　Space 跳躍　J 攻擊　K 翻滾<br>L 喝藥　E 篝火　U 強化　Esc 暫停</p>
       <button id="upgrade" hidden></button>
       <button id="resume"></button>
     </div>
